@@ -12,6 +12,8 @@ export interface OcrWorkerRequest {
   // 遅れた応答を取り違えないため(Workerを使い回すので必要)。
   id: number
   blob: Blob
+  // 認識の前に原本へかける傾き補正の角度(度)。未指定・0なら原本のまま。
+  rotation?: number
 }
 
 export type OcrWorkerResponse =

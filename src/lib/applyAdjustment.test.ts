@@ -78,4 +78,30 @@ describe('applyAdjustment', () => {
     const out = applyAdjustment(image, { brightness: 0, contrast: 0, resizeMode: 'width' })
     expect(out.width).toBe(1080)
   })
+
+  it('rotates the image by params.rotation before the colour adjustment, keeping the size', () => {
+    // 白地の中央に縦線を1本引き、時計回りに回すと上端の線は右へ、下端の線は左へずれる
+    const w = 41
+    const h = 41
+    const image = gray(255, w, h)
+    for (let y = 0; y < h; y += 1) {
+      const i = (y * w + 20) * 4
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = 0
+    }
+    const darkestX = (out: RawImage, y: number) => {
+      let best = 0
+      for (let x = 1; x < out.width; x += 1) {
+        if (out.data[(y * out.width + x) * 4] < out.data[(y * out.width + best) * 4]) best = x
+      }
+      return best
+    }
+    const out = applyAdjustment(image, { brightness: 0, contrast: 0, rotation: 10 })
+    expect(out.width).toBe(w)
+    expect(out.height).toBe(h)
+    expect(darkestX(out, 2)).toBeGreaterThan(20)
+    expect(darkestX(out, h - 3)).toBeLessThan(20)
+    // 角度0なら何も回さない
+    const same = applyAdjustment(image, { brightness: 0, contrast: 0, rotation: 0 })
+    expect(Array.from(same.data)).toEqual(Array.from(image.data))
+  })
 })

@@ -21,6 +21,8 @@ function mockBook(overrides: Partial<UseBookResult> = {}): UseBookResult {
     applyQualityToAllPages: vi.fn(),
     applyToneToAllPages: vi.fn(),
     autoAdjustAllPages: vi.fn(),
+    estimateSkewAllPages: vi.fn(),
+    skewProgress: null,
     lastBulkAdjust: null,
     undoBulkAdjust: vi.fn(),
     reorderPages: vi.fn(),

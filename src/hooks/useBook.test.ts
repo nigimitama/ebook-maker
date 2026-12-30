@@ -98,7 +98,12 @@ vi.mock('../lib/exportRunner', () => ({
   runExportInWorker: vi.fn(async () => blobOf('pdf', 'application/pdf')),
 }))
 
+vi.mock('../lib/deskew/skewRunner', () => ({
+  estimateSkewInWorkers: vi.fn(),
+}))
+
 const { useBook } = await import('./useBook')
+const { estimateSkewInWorkers } = await import('../lib/deskew/skewRunner')
 const { runExportInWorker } = await import('../lib/exportRunner')
 
 /** デコードすると画素がちょうど `pixel` になる1x1の画像ファイル。 */
@@ -375,6 +380,48 @@ describe('useBook', () => {
       await view.result.current.undoBulkAdjust()
     })
     expect(view.result.current.pages[0].adjustment).toMatchObject({ brightness: 3, contrast: 4 })
+  })
+
+  it('estimates the skew of every page in workers, stores the angles and offers undo', async () => {
+    const view = await importPages([
+      imageFile('a.png', [10, 20, 30, 255]),
+      imageFile('b.png', [40, 50, 60, 255]),
+      imageFile('c.png', [70, 80, 90, 255]),
+    ])
+    const [a, b, c] = view.result.current.pages.map((p) => p.id)
+    await act(async () => {
+      await view.result.current.updateAdjustment(a, { brightness: 3, contrast: 4 })
+    })
+    vi.mocked(estimateSkewInWorkers).mockImplementation(async (jobs, opts) => {
+      opts?.onProgress?.(jobs.length, jobs.length)
+      return {
+        estimates: new Map([
+          [a, { angle: 1.234, uncertain: false }],
+          [b, { angle: -0.5, uncertain: true }],
+        ]),
+        failed: [c],
+      }
+    })
+    await act(async () => {
+      await view.result.current.estimateSkewAllPages()
+    })
+    const jobs = vi.mocked(estimateSkewInWorkers).mock.calls[0][0]
+    expect(jobs.map((job) => job.id)).toEqual([a, b, c])
+    expect(jobs[0].blob.type).toBe('image/png')
+    const byId = Object.fromEntries(view.result.current.pages.map((p) => [p.id, p.adjustment]))
+    // ほかの調整値は残したまま、角度を0.01度に丸めて入れる
+    expect(byId[a]).toMatchObject({ brightness: 3, contrast: 4, rotation: 1.23, rotationUncertain: false })
+    expect(byId[b]).toMatchObject({ rotation: -0.5, rotationUncertain: true })
+    expect(byId[c].rotation).toBeUndefined()
+    expect(view.result.current.error).toBe('傾きの推定に失敗しました: c.png')
+    expect(view.result.current.skewProgress).toBeNull()
+    expect(view.result.current.lastBulkAdjust).toBe('全ページの傾きを自動補正')
+
+    await act(async () => {
+      await view.result.current.undoBulkAdjust()
+    })
+    expect(view.result.current.pages.find((p) => p.id === a)!.adjustment.rotation).toBeUndefined()
+    expect(view.result.current.pages.find((p) => p.id === b)!.adjustment.rotation).toBeUndefined()
   })
 
   // 一括操作のあとに個別に調整したら、取り消しで個別の調整まで巻き戻さないよう取り消しを失効させる。

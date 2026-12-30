@@ -69,6 +69,20 @@ describe('useOcr', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('passes the page rotation to the recognizer and keeps it with the result', async () => {
+    await store.updateAdjustment(pages[0].id, { brightness: 0, contrast: 0, rotation: 1.5 })
+    const { result } = setup()
+    await act(async () => {
+      await result.current.runAll(pages.map((p) => p.id))
+    })
+    const recognize = vi.mocked(runner.recognizePage)
+    expect(recognize.mock.calls[0][2]).toBe(1.5)
+    expect(recognize.mock.calls[1][2]).toBe(0)
+    expect(result.current.results[pages[0].id].rotation).toBe(1.5)
+    expect((await store.getOcr(pages[0].id))?.rotation).toBe(1.5)
+    expect(result.current.results[pages[1].id].rotation).toBe(0)
+  })
+
   it('cancel skips remaining pages', async () => {
     const { result } = setup()
     onCall = () => result.current.cancel()

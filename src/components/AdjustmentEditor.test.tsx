@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import type { ComponentProps } from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { AdjustmentEditor } from './AdjustmentEditor'
 import type { RawImage } from '../types'
@@ -222,5 +223,94 @@ describe('AdjustmentEditor', () => {
     expect(screen.getByRole('status')).toHaveTextContent('全ページを自動補正しました')
     fireEvent.click(screen.getByRole('button', { name: '「全ページを自動補正」を取り消す' }))
     expect(onUndoBulkAdjust).toHaveBeenCalled()
+  })
+
+  describe('傾き補正', () => {
+    function renderEditor(props: Partial<ComponentProps<typeof AdjustmentEditor>> = {}) {
+      const onAdjustmentChange = vi.fn()
+      render(
+        <AdjustmentEditor
+          image={image()}
+          adjustment={{ brightness: 0, contrast: 0 }}
+          onAdjustmentChange={onAdjustmentChange}
+          onApplyResizeToAllPages={vi.fn()}
+          onApplyQualityToAllPages={vi.fn()}
+          onApplyToneToAllPages={vi.fn()}
+          onAutoAdjustAllPages={vi.fn()}
+          {...props}
+        />,
+      )
+      return { onAdjustmentChange }
+    }
+
+    it('sets the rotation from the number input and clears the uncertain flag', () => {
+      const { onAdjustmentChange } = renderEditor({
+        adjustment: { brightness: 3, contrast: 0, rotation: 1.2, rotationUncertain: true },
+      })
+      expect(screen.getByTestId('rotation-input')).toHaveValue(1.2)
+      fireEvent.change(screen.getByTestId('rotation-input'), { target: { value: '-0.75' } })
+      expect(onAdjustmentChange).toHaveBeenCalledWith({
+        brightness: 3,
+        contrast: 0,
+        rotation: -0.75,
+        rotationUncertain: false,
+      })
+    })
+
+    it('shows a warning for an uncertain angle that can be accepted as is', () => {
+      const { onAdjustmentChange } = renderEditor({
+        adjustment: { brightness: 0, contrast: 0, rotation: 0.4, rotationUncertain: true },
+      })
+      expect(screen.getByTestId('rotation-uncertain')).toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('rotation-confirm'))
+      expect(onAdjustmentChange).toHaveBeenCalledWith({
+        brightness: 0,
+        contrast: 0,
+        rotation: 0.4,
+        rotationUncertain: false,
+      })
+    })
+
+    it('resets the rotation to 0', () => {
+      const { onAdjustmentChange } = renderEditor({
+        adjustment: { brightness: 0, contrast: 0, rotation: 2 },
+      })
+      fireEvent.click(screen.getByTestId('rotation-reset'))
+      expect(onAdjustmentChange).toHaveBeenCalledWith(
+        expect.objectContaining({ rotation: 0, rotationUncertain: false }),
+      )
+    })
+
+    it('toggles the guide lines over the preview', () => {
+      renderEditor()
+      expect(screen.queryByTestId('rotation-guides')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('rotation-guides-toggle'))
+      expect(screen.getByTestId('rotation-guides')).toBeInTheDocument()
+    })
+
+    it('runs the bulk estimate and shows its progress', () => {
+      const onEstimateSkewAllPages = vi.fn()
+      renderEditor({ onEstimateSkewAllPages })
+      fireEvent.click(screen.getByTestId('estimate-skew-all'))
+      expect(onEstimateSkewAllPages).toHaveBeenCalled()
+    })
+
+    it('disables the bulk estimate while it runs', () => {
+      renderEditor({ onEstimateSkewAllPages: vi.fn(), skewProgress: { done: 3, total: 10 } })
+      expect(screen.getByTestId('estimate-skew-all')).toBeDisabled()
+      expect(screen.getByTestId('estimate-skew-all')).toHaveTextContent('3/10')
+    })
+
+    it('counts uncertain pages and moves to the next one', () => {
+      const onSelectNextUncertainPage = vi.fn()
+      renderEditor({
+        onEstimateSkewAllPages: vi.fn(),
+        uncertainRotationCount: 4,
+        onSelectNextUncertainPage,
+      })
+      expect(screen.getByTestId('uncertain-rotation-count')).toHaveTextContent('4 枚')
+      fireEvent.click(screen.getByTestId('next-uncertain-page'))
+      expect(onSelectNextUncertainPage).toHaveBeenCalled()
+    })
   })
 })

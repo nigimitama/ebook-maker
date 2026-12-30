@@ -191,4 +191,23 @@ describe('PageList', () => {
     fireEvent.drop(screen.getByTestId('page-item-c'))
     expect(screen.getByTestId('sort-status')).toHaveTextContent('手動')
   })
+
+  it('shows the rotation badge, marks uncertain angles and rotates the thumbnail', () => {
+    const rotated: PageEntry[] = [
+      { ...page('a', 0, 'scan-01.png'), adjustment: { brightness: 0, contrast: 0, rotation: 1.25 } },
+      {
+        ...page('b', 1, 'scan-02.png'),
+        adjustment: { brightness: 0, contrast: 0, rotation: -0.4, rotationUncertain: true },
+      },
+      page('c', 2),
+    ]
+    render(<PageList {...baseProps()} pages={rotated} />)
+    expect(screen.getByTestId('rotation-badge-a')).toHaveTextContent('傾き 1.25°')
+    expect(screen.getByTestId('rotation-badge-a')).not.toHaveClass('page-row__rotation-badge--uncertain')
+    expect(screen.getByTestId('rotation-badge-b')).toHaveTextContent('傾き要確認')
+    expect(screen.getByTestId('rotation-badge-b')).toHaveClass('page-row__rotation-badge--uncertain')
+    expect(screen.queryByTestId('rotation-badge-c')).not.toBeInTheDocument()
+    expect(screen.getByAltText('page 1').style.transform).toBe('rotate(1.25deg)')
+    expect(screen.getByAltText('page 3').style.transform).toBe('')
+  })
 })

@@ -12,6 +12,7 @@ import type { OcrWorkerRequest, OcrWorkerResponse } from '../lib/ocr/ocrMessages
 import { OCR_CONFIG, type RecognizerKey } from '../lib/ocr/ocrConfig'
 import { runOcr, type OcrSessions } from '../lib/ocr/ocrPipeline'
 import { parseCharset } from '../lib/ocr/recognizePost'
+import { deskewImage } from '../lib/deskew/deskewImage'
 
 ort.env.wasm.wasmPaths = { wasm: wasmUrl }
 ort.env.wasm.numThreads = 1 // マルチスレッドはCOOP/COEPが必要なので使わない
@@ -148,12 +149,14 @@ function createSessions(requestId: number): OcrSessions {
 
 self.onmessage = async (event: MessageEvent<OcrWorkerRequest>) => {
   // id は応答にそのまま載せ返す(メインスレッドが古い応答を捨てられるように)。
-  const { id, blob } = event.data
+  const { id, blob, rotation } = event.data
   try {
     post({ type: 'stage', id, stage: 'loading-models' })
     const [charset] = await Promise.all([loadCharset(), loadLayout()])
     post({ type: 'stage', id, stage: 'detecting' })
-    const image = await decodeBlobViaCanvas(blob)
+    const decoded = await decodeBlobViaCanvas(blob)
+    // 傾きを直した画像で認識する(行の検出・読み順が安定する)。行の座標は補正後の画像の座標になる。
+    const image = rotation ? deskewImage(decoded, rotation) : decoded
     const { lines } = await runOcr(image, createSessions(id), charset)
     post({ type: 'done', id, ok: true, lines })
   } catch (error) {

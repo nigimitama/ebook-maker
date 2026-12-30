@@ -26,5 +26,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/workers/exportWorker.ts", "src/workers/ocrWorker.ts"]
+  "include": ["src/workers/exportWorker.ts", "src/workers/ocrWorker.ts", "src/workers/deskewWorker.ts"]
 }

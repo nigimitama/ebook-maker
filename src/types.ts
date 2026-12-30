@@ -12,6 +12,12 @@ export interface AdjustmentParams {
   // 書き出し時のJPEG品質(1..100)。品質選択の追加前に保存された調整値は
   // 持たないため任意。未指定は DEFAULT_JPEG_QUALITY 相当として扱う。
   quality?: number
+  // 傾き補正で打ち消す傾き(度)。正 = 中身が反時計回りに傾いている(=時計回りに回して直す)。
+  // 傾き補正の追加前に保存された調整値は持たないため任意。未指定は 0(回さない)。
+  rotation?: number
+  // 傾きの自動推定で2つの手法が食い違い、角度を確かめてほしいページ。
+  // ユーザーが角度を手で直すか「この角度でよい」を押すと消える。
+  rotationUncertain?: boolean
 }
 
 export const DEFAULT_ADJUSTMENT: AdjustmentParams = { brightness: 0, contrast: 0 }

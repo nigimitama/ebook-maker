@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { UseOcrResult } from '../hooks/useOcr'
 import type { OcrResult } from '../lib/ocr/types'
 import type { PageEntry, RawImage } from '../types'
 import { buildPlainText, hasOcrText, ocrFileName } from '../lib/ocrText'
 import { buildParagraphs } from '../lib/paragraphs'
+import { deskewImage } from '../lib/deskew/deskewImage'
+import { hideFromDevtools } from '../lib/downscaleImage'
+import { isOcrRotationStale, ocrRotationOf } from '../lib/ocr/ocrRotation'
 import { OcrLineList } from './OcrLineList'
 import { OcrOverlay } from './OcrOverlay'
 import { OcrParagraphList } from './OcrParagraphList'
@@ -25,6 +28,12 @@ export interface OcrReviewProps {
 function statusOf(result: OcrResult | undefined): '未' | '済' | '修正あり' {
   if (!result) return '未'
   return result.lines.some((l) => l.edited) ? '修正あり' : '済'
+}
+
+const STATUS_CLASS: Record<ReturnType<typeof statusOf>, string> = {
+  未: 'none',
+  済: 'done',
+  修正あり: 'edited',
 }
 
 const STAGE_LABEL: Record<string, string> = {
@@ -52,6 +61,17 @@ export function OcrReview({
   const result = page ? ocr.results[page.id] : undefined
   const lines = result?.lines ?? []
   const allIds = pages.map((p) => p.id)
+  // 行の枠はOCRにかけた画像(傾き補正後)の座標なので、同じ角度で補正したプレビューに重ねる。
+  // OCR前はページの今の角度で見せる(OCRにかけるのはその画像になる)。
+  const overlayRotation = result ? ocrRotationOf(result) : (page?.adjustment.rotation ?? 0)
+  const overlayImage = useMemo(
+    () =>
+      selectedImage && overlayRotation !== 0
+        ? hideFromDevtools(deskewImage(selectedImage, overlayRotation))
+        : selectedImage,
+    [selectedImage, overlayRotation],
+  )
+  const rotationStale = page ? isOcrRotationStale(result, page) : false
   // 段落プレビュー中は、画像に重ねる枠も行の枠ではなく段落(所属行の外接矩形)の枠にする。
   const overlayLines =
     viewMode === 'paragraphs'
@@ -193,6 +213,17 @@ export function OcrReview({
         </div>
       )}
 
+      {rotationStale && !ocr.running && (
+        <div className="ocr-review__notice ocr-review__notice--warning" data-testid="ocr-rotation-stale">
+          <span>
+            OCRのあとで傾き補正の角度が変わりました。枠は前の角度の画像に合わせて表示しています。
+          </span>
+          <button type="button" className="btn btn-ghost" onClick={() => void runThisPage()}>
+            このページをOCRし直す
+          </button>
+        </div>
+      )}
+
       {ocr.running && (
         <div data-testid="ocr-progress">
           {stage === 'loading-models' && (
@@ -214,6 +245,7 @@ export function OcrReview({
           <ul className="page-list__items">
             {pages.map((p) => {
               const status = statusOf(ocr.results[p.id])
+              const stale = isOcrRotationStale(ocr.results[p.id], p)
               return (
               <li
                 key={p.id}
@@ -235,10 +267,11 @@ export function OcrReview({
                   {p.fileName ?? `ページ ${p.order + 1}`}
                 </span>
                 <span
-                  className={`ocr-status ocr-status--${status === '未' ? 'none' : status === '済' ? 'done' : 'edited'}`}
+                  className={`ocr-status ocr-status--${stale ? 'stale' : STATUS_CLASS[status]}`}
                   data-testid={`ocr-status-${p.id}`}
+                  title={stale ? 'OCRのあとで傾き補正の角度が変わりました' : undefined}
                 >
-                  {status}
+                  {stale ? `${status}・角度変更` : status}
                 </span>
               </li>
               )
@@ -249,7 +282,7 @@ export function OcrReview({
         <div className="ocr-review__image panel">
           {page ? (
             <OcrOverlay
-              image={selectedImage}
+              image={overlayImage}
               originalWidth={page.width}
               originalHeight={page.height}
               lines={overlayLines}
