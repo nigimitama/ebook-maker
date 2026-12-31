@@ -14,6 +14,15 @@ import type { ExportRequestPage } from '../workers/exportCore'
 import type { OcrResult } from '../lib/ocr/types'
 import type { AdjustmentParams, BookMetadata, Chapter, PageEntry, RawImage } from '../types'
 
+/** 取り消せる一括調整の名前。lastBulkAdjust に入り、画面の「〜しました」に出る。 */
+export const BULK_ADJUST_LABELS = {
+  resize: 'リサイズを他のページに適用',
+  quality: '画質を他のページに適用',
+  tone: '明るさ・コントラストを他のページに適用',
+  autoTone: '全ページを自動補正',
+  skew: '全ページの傾きを自動補正',
+} as const
+
 export interface UseBookResult {
   pages: PageEntry[]
   /** OCR結果などをページ操作と同じDBで扱うためにストアを渡す口(useOcr用)。 */
@@ -473,7 +482,7 @@ export function useBook(): UseBookResult {
       const source = pages.find((p) => p.id === sourceId)
       if (!source) return
       const { resizeMode, resizeWidth, resizeHeight } = source.adjustment
-      await snapshotBeforeBulkAdjust(store, 'リサイズを他のページに適用')
+      await snapshotBeforeBulkAdjust(store, BULK_ADJUST_LABELS.resize)
       for (const page of pages) {
         if (page.id === sourceId) continue
         await store.updateAdjustment(page.id, { ...page.adjustment, resizeMode, resizeWidth, resizeHeight })
@@ -492,7 +501,7 @@ export function useBook(): UseBookResult {
       const source = pages.find((p) => p.id === sourceId)
       if (!source) return
       const { quality } = source.adjustment
-      await snapshotBeforeBulkAdjust(store, '画質を他のページに適用')
+      await snapshotBeforeBulkAdjust(store, BULK_ADJUST_LABELS.quality)
       for (const page of pages) {
         if (page.id === sourceId) continue
         await store.updateAdjustment(page.id, { ...page.adjustment, quality })
@@ -511,7 +520,7 @@ export function useBook(): UseBookResult {
       const source = pages.find((p) => p.id === sourceId)
       if (!source) return
       const { brightness, contrast } = source.adjustment
-      await snapshotBeforeBulkAdjust(store, '明るさ・コントラストを他のページに適用')
+      await snapshotBeforeBulkAdjust(store, BULK_ADJUST_LABELS.tone)
       for (const page of pages) {
         if (page.id === sourceId) continue
         await store.updateAdjustment(page.id, { ...page.adjustment, brightness, contrast })
@@ -525,7 +534,7 @@ export function useBook(): UseBookResult {
     const store = storeRef.current
     if (!store) return
     await flushPendingAdjustments()
-    await snapshotBeforeBulkAdjust(store, '全ページを自動補正')
+    await snapshotBeforeBulkAdjust(store, BULK_ADJUST_LABELS.autoTone)
     const currentPages = await store.listPages()
     for (const page of currentPages) {
       if (!page.thumbBlobId) continue
@@ -557,7 +566,7 @@ export function useBook(): UseBookResult {
         onProgress: (done, total) => setSkewProgress({ done, total }),
       })
       await flushPendingAdjustments()
-      await snapshotBeforeBulkAdjust(store, '全ページの傾きを自動補正')
+      await snapshotBeforeBulkAdjust(store, BULK_ADJUST_LABELS.skew)
       for (const page of await store.listPages()) {
         const estimate = estimates.get(page.id)
         if (!estimate) continue

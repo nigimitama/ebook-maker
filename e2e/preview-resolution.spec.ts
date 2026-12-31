@@ -47,6 +47,7 @@ test('previews are downscaled, not full-resolution originals', async ({ page }) 
   // サムネイルのクリックは拡大モーダルも開くので、続行前に閉じる。
   await page.locator('.page-list__thumb').first().click()
   await page.keyboard.press('Escape')
+  await page.getByText('明るさ・コントラスト補正へ進む').click()
   await expect(page.getByTestId('adjustment-canvas')).toBeVisible()
   await page.waitForFunction(() => {
     const canvas = document.querySelector(

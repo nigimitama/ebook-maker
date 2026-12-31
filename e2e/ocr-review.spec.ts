@@ -49,6 +49,9 @@ async function seedOcr(page: Page, pageId: string, lines: OcrLine[]): Promise<vo
 /** 読み込み工程からOCR確認・修正工程まで進む。 */
 async function goToOcrStep(page: Page): Promise<void> {
   await page.getByText('次へ', { exact: true }).click()
+  await page.getByText('明るさ・コントラスト補正へ進む').click()
+  await page.getByText('傾き補正へ進む').click()
+  await page.getByText('リサイズ・圧縮へ進む').click()
   await page.getByText('OCRへ進む').click()
   await expect(page.getByText('このページをOCR')).toBeVisible()
 }

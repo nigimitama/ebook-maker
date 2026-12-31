@@ -727,7 +727,8 @@ label {
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
 }
 
-.thumb-modal__frame--with-side-panel {
+.thumb-modal__frame--with-side-panel,
+.thumb-modal__frame--wide {
   max-width: min(95vw, 1100px);
 }
 
@@ -784,6 +785,33 @@ label {
   max-width: 100%;
   max-height: 100%;
   transform-origin: center;
+}
+
+.before-after {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.before-after__item {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.before-after__item .thumb-modal__canvas {
+  max-height: calc(75vh - 32px);
+}
+
+.before-after__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
 }
 
 .zoom-pane__controls {

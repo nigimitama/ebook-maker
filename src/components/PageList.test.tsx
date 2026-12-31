@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { PageList } from './PageList'
-import type { PageEntry } from '../types'
+import type { AdjustmentParams, PageEntry } from '../types'
 
 function page(id: string, order: number, fileName?: string): PageEntry {
   return {
@@ -209,5 +209,52 @@ describe('PageList', () => {
     expect(screen.queryByTestId('rotation-badge-c')).not.toBeInTheDocument()
     expect(screen.getByAltText('page 1').style.transform).toBe('rotate(1.25deg)')
     expect(screen.getByAltText('page 3').style.transform).toBe('')
+  })
+
+  // 補正の工程では、選んで拡大表示するだけの一覧にする。
+  describe('select mode', () => {
+    const image = { data: new Uint8ClampedArray(16).fill(100), width: 2, height: 2 }
+
+    it('hides sorting, merging and deleting, and never reorders on its own', () => {
+      const props = baseProps()
+      // ファイル名昇順でない並び。並べ替え一覧なら初回に並べ替えが走る。
+      render(<PageList {...props} pages={[pages[1], pages[0]]} mode="select" />)
+      expect(screen.queryByTestId('sort-controls')).not.toBeInTheDocument()
+      expect(screen.queryByText('見開き結合')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('delete-a')).not.toBeInTheDocument()
+      expect(screen.getByTestId('page-item-a')).not.toHaveAttribute('draggable', 'true')
+      expect(props.onReorder).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByText('scan-01.png'))
+      expect(props.onSelect).toHaveBeenCalledWith('a')
+    })
+
+    it('shows before and after side by side in the enlarged view when compareBefore is given', () => {
+      const compareBefore = vi.fn((adjustment: AdjustmentParams) => ({ ...adjustment, brightness: 0 }))
+      const tuned: PageEntry[] = [{ ...pages[0], adjustment: { brightness: 30, contrast: 0 } }]
+      render(
+        <PageList
+          {...baseProps()}
+          pages={tuned}
+          mode="select"
+          selectedPageId="a"
+          selectedImage={image}
+          compareBefore={compareBefore}
+        />,
+      )
+      fireEvent.click(screen.getByAltText('page 1'))
+      expect(screen.getByTestId('before-after')).toBeInTheDocument()
+      expect(screen.getByText('補正前')).toBeInTheDocument()
+      expect(screen.getByText('補正後')).toBeInTheDocument()
+      expect(screen.getByTestId('thumb-modal-canvas-before')).toBeInTheDocument()
+      expect(screen.getByTestId('thumb-modal-canvas')).toBeInTheDocument()
+      expect(compareBefore).toHaveBeenCalledWith({ brightness: 30, contrast: 0 })
+    })
+
+    it('shows only the adjusted page in the enlarged view without compareBefore', () => {
+      render(<PageList {...baseProps()} selectedPageId="a" selectedImage={image} />)
+      fireEvent.click(screen.getByAltText('page 1'))
+      expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
+      expect(screen.getByTestId('thumb-modal-canvas')).toBeInTheDocument()
+    })
   })
 })
