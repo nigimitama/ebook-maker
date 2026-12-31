@@ -9,6 +9,7 @@ import { applyAdjustment } from '../lib/applyAdjustment'
 import { mergeSpread } from '../lib/mergeSpread'
 import { toExportChapters } from '../lib/toc/chapters'
 import { runExportInWorker } from '../lib/exportRunner'
+import { estimateSkewInWorkers } from '../lib/deskew/skewRunner'
 import type { ExportRequestPage } from '../workers/exportCore'
 import type { OcrResult } from '../lib/ocr/types'
 import type { AdjustmentParams, BookMetadata, Chapter, PageEntry, RawImage } from '../types'
@@ -30,6 +31,13 @@ export interface UseBookResult {
   applyQualityToAllPages: (sourceId: string) => Promise<void>
   applyToneToAllPages: (sourceId: string) => Promise<void>
   autoAdjustAllPages: () => Promise<void>
+  /**
+   * 全ページの傾きを推定して傾き補正の角度(rotation)に入れる。2つの推定法が食い違った
+   * ページはフーリエ法の値を入れ、rotationUncertain(要確認)を立てる。undoBulkAdjust で取り消せる。
+   */
+  estimateSkewAllPages: () => Promise<void>
+  /** 傾きの一括推定の進み具合(実行中でなければ null)。 */
+  skewProgress: { done: number; total: number } | null
   /** 取り消せる直前の一括調整の名前(なければ null)。 */
   lastBulkAdjust: string | null
   /** 直前の一括調整の前の値に全ページを戻す。 */
@@ -94,6 +102,8 @@ export function useBook(): UseBookResult {
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [canUndoClearAll, setCanUndoClearAll] = useState(false)
+  const [skewProgress, setSkewProgress] = useState<{ done: number; total: number } | null>(null)
+  const skewRunningRef = useRef(false)
   const clearAllSnapshotRef = useRef<{
     pages: PageEntry[]
     blobs: [string, Blob][]
@@ -528,6 +538,46 @@ export function useBook(): UseBookResult {
     await refreshPages()
   }, [flushPendingAdjustments, refreshPages, snapshotBeforeBulkAdjust])
 
+  // 推定は1ページ約0.6秒かかるので、読み込み時ではなくボタンで全ページまとめて行い、
+  // Workerで並列に回す。推定中もほかの操作はできるので、書き込む直前に最新の値を読み直す。
+  const estimateSkewAllPages = useCallback(async () => {
+    const store = storeRef.current
+    if (!store || skewRunningRef.current) return
+    skewRunningRef.current = true
+    try {
+      await flushPendingAdjustments()
+      const targets = await store.listPages()
+      const jobs = []
+      for (const page of targets) {
+        const blob = await store.getBlob(page.blobId)
+        if (blob) jobs.push({ id: page.id, blob, width: page.width, height: page.height })
+      }
+      setSkewProgress({ done: 0, total: jobs.length })
+      const { estimates, failed } = await estimateSkewInWorkers(jobs, {
+        onProgress: (done, total) => setSkewProgress({ done, total }),
+      })
+      await flushPendingAdjustments()
+      await snapshotBeforeBulkAdjust(store, '全ページの傾きを自動補正')
+      for (const page of await store.listPages()) {
+        const estimate = estimates.get(page.id)
+        if (!estimate) continue
+        await store.updateAdjustment(page.id, {
+          ...page.adjustment,
+          rotation: Math.round(estimate.angle * 100) / 100,
+          rotationUncertain: estimate.uncertain,
+        })
+      }
+      if (failed.length > 0) {
+        const names = failed.map((id) => targets.find((p) => p.id === id)?.fileName ?? id)
+        setError(`傾きの推定に失敗しました: ${names.join(', ')}`)
+      }
+      await refreshPages()
+    } finally {
+      skewRunningRef.current = false
+      setSkewProgress(null)
+    }
+  }, [flushPendingAdjustments, refreshPages, snapshotBeforeBulkAdjust])
+
   const reorderPages = useCallback(
     async (orderedIds: string[]) => {
       const store = storeRef.current
@@ -721,6 +771,8 @@ export function useBook(): UseBookResult {
     applyQualityToAllPages,
     applyToneToAllPages,
     autoAdjustAllPages,
+    estimateSkewAllPages,
+    skewProgress,
     lastBulkAdjust,
     undoBulkAdjust,
     reorderPages,

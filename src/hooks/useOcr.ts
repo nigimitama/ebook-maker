@@ -239,11 +239,18 @@ export function useOcr(
             if (!blob) throw new Error(`image data not found for page: ${page.id}`)
             if (!mountedRef.current) return 'unmounted'
             const runner = (runnersRef.current[lane] ??= createRunnerRef.current())
-            const lines = await runner.recognizePage(blob, (stage) => {
-              stages[lane] = stage
-              if (lane === 0 && stage !== 'loading-models') markLoaded()
-              report()
-            })
+            // 傾き補正をかけた画像でOCRする。使った角度は結果と一緒に保存し、
+            // あとで角度が変わったら(結果の座標が古くなったことが)分かるようにする。
+            const rotation = page.adjustment.rotation ?? 0
+            const lines = await runner.recognizePage(
+              blob,
+              (stage) => {
+                stages[lane] = stage
+                if (lane === 0 && stage !== 'loading-models') markLoaded()
+                report()
+              },
+              rotation,
+            )
             if (!mountedRef.current) return 'unmounted'
             // 認識中にページが削除された場合は、孤立したOCR結果を残さない。
             if (!(await store.listPages()).some((p) => p.id === page.id)) return 'done'
@@ -258,6 +265,7 @@ export function useOcr(
               lines,
               modelVersion: OCR_MODEL_VERSION,
               updatedAt: Date.now(),
+              rotation,
             }
             await store.putOcr(result)
             if (mountedRef.current) setResults({ ...resultsRef.current, [page.id]: result })

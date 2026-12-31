@@ -15,7 +15,18 @@ function adjustmentPreviewStyle(adjustment: AdjustmentParams): CSSProperties {
   const svg =
     `<svg xmlns='http://www.w3.org/2000/svg'><filter id='a' color-interpolation-filters='sRGB'>` +
     `<feComponentTransfer><feFuncR ${fn}/><feFuncG ${fn}/><feFuncB ${fn}/></feComponentTransfer></filter></svg>`
-  return { filter: `url("data:image/svg+xml,${encodeURIComponent(svg)}#a")` }
+  const style: CSSProperties = { filter: `url("data:image/svg+xml,${encodeURIComponent(svg)}#a")` }
+  // 傾き補正もサムネイル上で回して見せる(CSSの rotate は正で時計回り。補正角度と同じ向き)
+  const rotation = adjustment.rotation ?? 0
+  if (rotation !== 0) style.transform = `rotate(${rotation}deg)`
+  return style
+}
+
+function rotationLabel(adjustment: AdjustmentParams): string | null {
+  const rotation = adjustment.rotation ?? 0
+  if (adjustment.rotationUncertain) return `傾き要確認 ${rotation}°`
+  if (rotation === 0) return null
+  return `傾き ${rotation}°`
 }
 
 function resizeLabel(adjustment: AdjustmentParams): string | null {
@@ -299,6 +310,18 @@ export function PageList({
                       {toneLabel(page.adjustment) && (
                         <span className="page-row__tone-badge" data-testid={`tone-badge-${page.id}`}>
                           {toneLabel(page.adjustment)}
+                        </span>
+                      )}
+                      {rotationLabel(page.adjustment) && (
+                        <span
+                          className={
+                            page.adjustment.rotationUncertain
+                              ? 'page-row__rotation-badge page-row__rotation-badge--uncertain'
+                              : 'page-row__rotation-badge'
+                          }
+                          data-testid={`rotation-badge-${page.id}`}
+                        >
+                          {rotationLabel(page.adjustment)}
                         </span>
                       )}
                       {resizeLabel(page.adjustment) && (

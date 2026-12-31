@@ -74,6 +74,21 @@ export function App() {
     if (first) void book.selectPage(first.id)
   }, [step, selectedPage, book.pages, book.selectPage])
 
+  // 傾きの自動推定で「要確認」になったページ。一覧の並び順。
+  const uncertainRotationPageIds = book.pages
+    .filter((page) => page.adjustment?.rotationUncertain)
+    .map((page) => page.id)
+
+  // 選択中のページより後ろにある次の「要確認」ページへ移る(末尾まで来たら先頭に戻る)。
+  function selectNextUncertainPage() {
+    if (uncertainRotationPageIds.length === 0) return
+    const order = book.pages.map((page) => page.id)
+    const current = book.selectedPageId ? order.indexOf(book.selectedPageId) : -1
+    const next =
+      uncertainRotationPageIds.find((id) => order.indexOf(id) > current) ?? uncertainRotationPageIds[0]
+    void book.selectPage(next)
+  }
+
   // Claude Code等の外部エージェントがブラウザ越しにアプリを操作できるよう、
   // window.EbookMaker としてAPIを公開する(詳細: window.EbookMaker.describe())。
   useEffect(() => {
@@ -88,6 +103,7 @@ export function App() {
         importProgress: book.importProgress,
         canUndoClearAll: book.canUndoClearAll,
         lastBulkAdjust: book.lastBulkAdjust,
+        skewProgress: book.skewProgress,
         ocr: {
           running: ocr.running,
           progress: ocr.progress,
@@ -122,6 +138,7 @@ export function App() {
       applyQualityToAllPages: book.applyQualityToAllPages,
       applyToneToAllPages: book.applyToneToAllPages,
       autoAdjustAllPages: book.autoAdjustAllPages,
+      estimateSkewAllPages: book.estimateSkewAllPages,
       undoBulkAdjust: book.undoBulkAdjust,
       reorderPages: book.reorderPages,
       deletePage: book.deletePage,
@@ -312,6 +329,10 @@ export function App() {
                         onAutoAdjustAllPages={() => book.autoAdjustAllPages()}
                         lastBulkAdjust={book.lastBulkAdjust}
                         onUndoBulkAdjust={() => void book.undoBulkAdjust()}
+                        onEstimateSkewAllPages={() => void book.estimateSkewAllPages()}
+                        skewProgress={book.skewProgress}
+                        uncertainRotationCount={uncertainRotationPageIds.length}
+                        onSelectNextUncertainPage={selectNextUncertainPage}
                       />
                     ) : (
                       // 画素の準備が整うまでの繋ぎ。ここでエディタごと消すと、ページを

@@ -15,6 +15,8 @@
   --color-danger: #b3261e;
   --color-danger-bg: #fdecea;
   --color-success: #2e7d4f;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #fff4d6;
 
   --radius: 10px;
   --radius-sm: 6px;
@@ -45,6 +47,8 @@
     --color-danger: #ff8a80;
     --color-danger-bg: #3a1d1a;
     --color-success: #7fd1a0;
+    --color-warning: #f0c060;
+    --color-warning-bg: #3a2e14;
     --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   }
 }
@@ -657,6 +661,26 @@ label {
   white-space: nowrap;
 }
 
+.page-row__rotation-badge {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 傾きの自動推定で2つの方法が食い違ったページ。一覧で目に付くようにする。 */
+.page-row__rotation-badge--uncertain {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-weight: 700;
+}
+
 .page-row__actions {
   flex: none;
   display: flex;
@@ -803,6 +827,27 @@ label {
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.06);
 }
 
+/* 傾きを確かめやすいよう、プレビューに等間隔の補助線を重ねる。 */
+.adjustment-editor__canvas-wrap {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.adjustment-editor__canvas-wrap .adjustment-editor__canvas {
+  display: block;
+}
+
+.adjustment-editor__guides {
+  position: absolute;
+  inset: 0 0 4px;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to bottom, transparent 0 calc(10% - 1px), rgb(255 0 80 / 0.45) calc(10% - 1px) 10%),
+    repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), rgb(255 0 80 / 0.45) calc(10% - 1px) 10%);
+}
+
 .adjustment-editor__undo {
   display: flex;
   align-items: center;
@@ -824,6 +869,7 @@ label {
 
 /* 各調整グループ。fieldset の既定の枠をやめ、見出し+罫線区切りにする。 */
 .adjustment-editor__tone,
+.adjustment-editor__rotation,
 .adjustment-editor__quality,
 .adjustment-editor__resize {
   display: flex;
@@ -854,6 +900,7 @@ label {
 
 /* ラベル | スライダー | 値 を揃える */
 .adjustment-editor__tone label,
+.adjustment-editor__rotation label.adjustment-editor__slider,
 .adjustment-editor__quality label {
   display: grid;
   grid-template-columns: auto 1fr 3ch;
@@ -865,6 +912,7 @@ label {
 }
 
 .adjustment-editor__tone label > span,
+.adjustment-editor__rotation label.adjustment-editor__slider > span,
 .adjustment-editor__quality label > span {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -873,6 +921,7 @@ label {
 }
 
 .adjustment-editor__tone input[type='range'],
+.adjustment-editor__rotation input[type='range'],
 .adjustment-editor__quality input[type='range'] {
   width: 100%;
   min-width: 0;
@@ -880,6 +929,47 @@ label {
 
 .adjustment-editor__tone label {
   grid-template-columns: 6em 1fr 4ch;
+}
+
+.adjustment-editor__rotation label.adjustment-editor__slider {
+  grid-template-columns: 6em 1fr 6.5em;
+  align-items: center;
+}
+
+.adjustment-editor__rotation input[type='number'] {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.adjustment-editor__rotation-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: 13px;
+}
+
+.adjustment-editor__rotation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+
+.adjustment-editor__rotation-hint {
+  color: var(--color-text-muted);
+}
+
+.adjustment-editor__rotation-row button {
+  font-size: 13px;
+  padding: 6px 10px;
 }
 
 .adjustment-editor__auto {
@@ -1078,6 +1168,14 @@ label {
   background: var(--color-surface);
 }
 
+.ocr-review__notice--warning {
+  align-items: center;
+  flex-wrap: wrap;
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
 .ocr-review__hint {
   color: var(--color-text-muted);
 }
@@ -1115,6 +1213,11 @@ label {
 .ocr-status--done {
   border-color: color-mix(in srgb, var(--color-success) 50%, transparent);
   color: var(--color-success);
+}
+
+.ocr-status--stale {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
 }
 
 .ocr-status--edited {

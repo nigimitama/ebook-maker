@@ -22,6 +22,8 @@ export interface AutomationState {
   canUndoClearAll: boolean
   /** undoBulkAdjust で取り消せる直前の一括調整の名前(なければ null)。 */
   lastBulkAdjust: string | null
+  /** estimateSkewAllPages の進み具合(推定中でなければ null)。 */
+  skewProgress: { done: number; total: number } | null
   ocr: {
     running: boolean
     progress: OcrProgress | null
@@ -53,6 +55,7 @@ export interface AutomationApi {
   applyQualityToAllPages: (sourceId: string) => Promise<void>
   applyToneToAllPages: (sourceId: string) => Promise<void>
   autoAdjustAllPages: () => Promise<void>
+  estimateSkewAllPages: () => Promise<void>
   undoBulkAdjust: () => Promise<void>
   reorderPages: (orderedIds: string[]) => Promise<void>
   deletePage: (id: string) => Promise<void>
@@ -87,12 +90,13 @@ const API_DESCRIPTION: AutomationApiDescription = {
     setOcrLineText: '(pageId: string, lineId: string, text: string) => Promise<void> — OCR結果の1行の文字を修正する(修正済みとして保存される)。',
     importFiles: '(files: File[]) => Promise<void> — 画像ファイルをページとして読み込む。',
     selectPage: '(id: string) => Promise<void> — 編集対象のページを選択する。',
-    updateAdjustment: '(id: string, adjustment: AdjustmentParams) => Promise<void> — ページの調整値(明るさ・コントラスト・リサイズ・画質)を更新する。',
+    updateAdjustment: '(id: string, adjustment: AdjustmentParams) => Promise<void> — ページの調整値(明るさ・コントラスト・リサイズ・画質・傾き補正)を更新する。rotation は打ち消す傾き(度、正で時計回りに回す)、rotationUncertain は自動推定が「要確認」かどうか。',
     applyResizeToAllPages: '(sourceId: string) => Promise<void> — 指定ページのリサイズ設定を全ページに複製する。',
     applyQualityToAllPages: '(sourceId: string) => Promise<void> — 指定ページの画質設定を全ページに複製する。',
     applyToneToAllPages: '(sourceId: string) => Promise<void> — 指定ページの明るさ・コントラストを全ページに複製する。',
     autoAdjustAllPages: '() => Promise<void> — 全ページに自動補正をかける。',
-    undoBulkAdjust: '() => Promise<void> — 直前の一括調整(apply*ToAllPages / autoAdjustAllPages)を取り消す(各ページを元の値に戻す)。取り消せるのは getState().lastBulkAdjust が null でないときだけ(個別の updateAdjustment で失効する)。',
+    estimateSkewAllPages: '() => Promise<void> — 全ページの傾きを推定し、各ページの rotation に補正角度を入れる。2つの推定方法が食い違ったページは rotationUncertain: true(要確認)になる。進捗は getState().skewProgress。undoBulkAdjust で取り消せる。',
+    undoBulkAdjust: '() => Promise<void> — 直前の一括調整(apply*ToAllPages / autoAdjustAllPages / estimateSkewAllPages)を取り消す(各ページを元の値に戻す)。取り消せるのは getState().lastBulkAdjust が null でないときだけ(個別の updateAdjustment で失効する)。',
     reorderPages: '(orderedIds: string[]) => Promise<void> — ページの並び順を変更する。',
     deletePage: '(id: string) => Promise<void> — ページを削除する。',
     clearAllPages: '() => Promise<void> — 全ページを削除する(undoClearAllで取り消し可能)。',

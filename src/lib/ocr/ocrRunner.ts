@@ -2,7 +2,8 @@ import type { OcrStage, OcrWorkerRequest, OcrWorkerResponse } from './ocrMessage
 import type { OcrLine } from './types'
 
 export interface OcrRunner {
-  recognizePage(blob: Blob, onStage?: (stage: OcrStage) => void): Promise<OcrLine[]>
+  /** rotation を渡すと、認識の前に原本をその角度で傾き補正する(行の座標は補正後の画像の座標)。 */
+  recognizePage(blob: Blob, onStage?: (stage: OcrStage) => void, rotation?: number): Promise<OcrLine[]>
   dispose(): void
 }
 
@@ -44,7 +45,7 @@ export function createOcrRunner(createWorker: () => Worker = spawnOcrWorker): Oc
     }
   }
 
-  function send(blob: Blob, onStage?: (stage: OcrStage) => void): Promise<OcrLine[]> {
+  function send(blob: Blob, onStage?: (stage: OcrStage) => void, rotation?: number): Promise<OcrLine[]> {
     return new Promise<OcrLine[]>((resolve, reject) => {
       worker ??= createWorker()
       const target = worker
@@ -89,16 +90,16 @@ export function createOcrRunner(createWorker: () => Worker = spawnOcrWorker): Oc
       target.addEventListener('message', onMessage)
       target.addEventListener('error', onFailure)
       target.addEventListener('messageerror', onFailure)
-      const request: OcrWorkerRequest = { type: 'recognize', id, blob }
+      const request: OcrWorkerRequest = { type: 'recognize', id, blob, rotation }
       target.postMessage(request)
     })
   }
 
   return {
-    recognizePage(blob, onStage) {
+    recognizePage(blob, onStage, rotation) {
       if (disposed) return Promise.reject(new Error(DISPOSED_MESSAGE))
       const run = () =>
-        disposed ? Promise.reject(new Error(DISPOSED_MESSAGE)) : send(blob, onStage)
+        disposed ? Promise.reject(new Error(DISPOSED_MESSAGE)) : send(blob, onStage, rotation)
       // 直前の要求が失敗しても次を走らせる
       const result = queue.then(run, run)
       queue = result.catch(() => undefined)

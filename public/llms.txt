@@ -8,7 +8,7 @@
 このページは `window.EbookMaker` としてJS APIを公開している。ブラウザを
 操作できるエージェント(例: Playwright経由でページを開いているClaude)は、
 DOM操作の代わりにこのAPIを直接呼び出すことで、画像の読み込み・並べ替え・
-調整(明るさ/コントラスト/リサイズ/画質)・書き出しを行える。
+調整(明るさ/コントラスト/リサイズ/画質/傾き補正)・書き出しを行える。
 
 利用方法:
 
@@ -47,3 +47,13 @@ OCRは複数のWorkerでページ単位に並列実行できる。同時処理�
 - `getOcrConcurrency()` で `{ value, max }` を取得する(`getState().ocr.concurrency` / `maxConcurrency` でも見られる)。
 - `setOcrConcurrency(n)` で設定する。範囲外は丸められ、採用した値が返る。設定はブラウザに保存され、次の実行から反映される。
 - 増やすほど速いが、Workerごとにモデルを読み込むのでメモリを多く使う。
+
+## 傾き補正(deskew)
+
+スキャン時の小さな傾きを、ページごとの `adjustment.rotation`(打ち消す傾き、度。正で時計回りに回す)で補正する。
+プレビュー・書き出し・OCRのいずれもこの角度で回した画像を使う。
+
+- `estimateSkewAllPages()` で全ページの傾きを推定して `rotation` に入れる(読み込み時には自動で走らない)。進捗は `getState().skewProgress`。
+- 2つの推定方法が食い違ったページは `rotationUncertain: true`(要確認)になる。角度を確かめ、`updateAdjustment` で直すか `rotationUncertain: false` にする。
+- `undoBulkAdjust()` で一括推定の前に戻せる。
+- OCR結果の座標は補正後の画像の座標で、使った角度は `OcrResult.rotation` に残る。角度を変えたらOCRをやり直す。

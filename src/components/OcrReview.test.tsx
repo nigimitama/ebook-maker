@@ -178,6 +178,32 @@ describe('OcrReview', () => {
     expect(screen.getByTestId('ocr-status-c')).toHaveTextContent('未')
   })
 
+  it('OCR後に傾き補正の角度を変えたページは、やり直しを勧める', () => {
+    const rotatedPages = [{ ...page('a', 0), adjustment: { brightness: 0, contrast: 0, rotation: 1 } }, page('b', 1)]
+    const ocr = makeOcr({ results: { a: { ...resultA, rotation: 0 } } })
+    const ui = (o: UseOcrResult, list: PageEntry[]) => (
+      <OcrReview
+        pages={list}
+        thumbnails={thumbnails}
+        selectedPageId="a"
+        selectedImage={{ data: new Uint8ClampedArray(4 * 10 * 20), width: 10, height: 20 }}
+        onSelect={vi.fn()}
+        ocr={o}
+        title="我輩は猫"
+      />
+    )
+    const { rerender } = render(ui(ocr, rotatedPages))
+    expect(screen.getByTestId('ocr-rotation-stale')).toBeInTheDocument()
+    expect(screen.getByTestId('ocr-status-a')).toHaveTextContent('角度変更')
+    fireEvent.click(within(screen.getByTestId('ocr-rotation-stale')).getByRole('button'))
+    expect(ocr.runOne).toHaveBeenCalledWith('a')
+
+    // 同じ角度でOCRした結果なら何も出さない
+    rerender(ui(makeOcr({ results: { a: { ...resultA, rotation: 1 } } }), rotatedPages))
+    expect(screen.queryByTestId('ocr-rotation-stale')).not.toBeInTheDocument()
+    expect(screen.getByTestId('ocr-status-a')).not.toHaveTextContent('角度変更')
+  })
+
   it('ページ一覧の行クリックで onSelect', () => {
     const { onSelect } = setup(makeOcr())
     fireEvent.click(screen.getByTestId('ocr-page-b'))
