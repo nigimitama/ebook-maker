@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { DEFAULT_JPEG_QUALITY } from '../types'
 import type { AdjustmentParams, PageEntry, RawImage } from '../types'
 import { AdjustedPreview, BeforeAfterPreview, ZoomModal } from './ZoomModal'
+import { pageDisplayName, pageSortState, sortIdsByName } from '../lib/pageOrder'
 
 // サムネイルは無加工の原本(thumbBlobId)なので、一覧でも調整の効果が一目で
 // わかるようフィルタで表示する。applyAdjustmentと同じ式
@@ -78,43 +79,6 @@ export type PageListMode = 'arrange' | 'select'
 // 「元に戻す」で取り消せる。
 const DELETE_UNDO_MS = 5000
 
-type SortMode = 'name-asc' | 'name-desc' | 'custom'
-
-function displayNameOf(page: PageEntry): string {
-  return page.fileName ?? `ページ ${page.order + 1}`
-}
-
-// localeCompare の numeric オプションは "." を "_" より後ろとして扱う(ICUの
-// デフォルト照合順序による、コードポイント順46<95とは逆の結果)ため、
-// "scan.jpg" が "scan_001.jpg" より後ろに来てしまう。Windowsエクスプローラーの
-// 自然順ソートに合わせるため、数字の並びだけを数値として比較する独自実装を使う。
-function compareNatural(a: string, b: string): number {
-  const chunksA = a.match(/\d+|\D+/g) ?? []
-  const chunksB = b.match(/\d+|\D+/g) ?? []
-  const len = Math.min(chunksA.length, chunksB.length)
-  for (let i = 0; i < len; i++) {
-    const chunkA = chunksA[i]
-    const chunkB = chunksB[i]
-    if (/^\d+$/.test(chunkA) && /^\d+$/.test(chunkB)) {
-      const diff = Number(chunkA) - Number(chunkB)
-      if (diff !== 0) return diff
-    } else if (chunkA !== chunkB) {
-      return chunkA < chunkB ? -1 : 1
-    }
-  }
-  return chunksA.length - chunksB.length
-}
-
-function sortIdsByName(pages: PageEntry[], direction: 'asc' | 'desc'): string[] {
-  const sorted = [...pages].sort((a, b) => compareNatural(displayNameOf(a), displayNameOf(b)))
-  if (direction === 'desc') sorted.reverse()
-  return sorted.map((p) => p.id)
-}
-
-function arraysEqual(a: string[], b: string[]): boolean {
-  return a.length === b.length && a.every((id, index) => id === b[index])
-}
-
 export function PageList({
   pages,
   thumbnails,
@@ -129,8 +93,9 @@ export function PageList({
 }: PageListProps) {
   const canArrange = mode === 'arrange'
   const draggedId = useRef<string | null>(null)
-  const [sortMode, setSortMode] = useState<SortMode>('name-asc')
-  const didInitialSort = useRef(false)
+  // 並び順の表示は、いまの並びそのものから決める。部品の状態に持つと、
+  // 工程を行き来して作り直すたびに「昇順」へ戻ってしまう。
+  const sortMode = pageSortState(pages)
   const [mergeSelection, setMergeSelection] = useState<string[]>([])
   const [previewPageId, setPreviewPageId] = useState<string | null>(null)
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([])
@@ -155,24 +120,7 @@ export function PageList({
     }
   }, [])
 
-  // ページ一覧を開いた最初の時点で、ファイル名昇順になっていなければ
-  // 一度だけ並べ替えて確定する。デフォルトの並び順として仕様が求めるため。
-  useEffect(() => {
-    // 選ぶだけの一覧(補正の各工程)では並び順を変えない。
-    if (!canArrange || !onReorder) return
-    if (didInitialSort.current || pages.length === 0) return
-    didInitialSort.current = true
-    const nameAsc = sortIdsByName(pages, 'asc')
-    if (!arraysEqual(
-      nameAsc,
-      pages.map((p) => p.id),
-    )) {
-      onReorder(nameAsc)
-    }
-  }, [pages, onReorder, canArrange])
-
   function sortByName(direction: 'asc' | 'desc') {
-    setSortMode(direction === 'asc' ? 'name-asc' : 'name-desc')
     onReorder?.(sortIdsByName(pages, direction))
   }
 
@@ -187,7 +135,6 @@ export function PageList({
     const targetIndexInFiltered = withoutSource.indexOf(targetId)
     const insertAt = sourceIndex < targetIndex ? targetIndexInFiltered + 1 : targetIndexInFiltered
     withoutSource.splice(insertAt, 0, sourceId)
-    setSortMode('custom')
     onReorder?.(withoutSource)
   }
 
@@ -274,7 +221,7 @@ export function PageList({
         {pages.map((page) => {
           const isPendingDelete = pendingDeleteIds.includes(page.id)
           const mergeRank = mergeSelection.indexOf(page.id)
-          const displayName = page.fileName ?? `ページ ${page.order + 1}`
+          const displayName = pageDisplayName(page)
           return (
             <li
               key={page.id}
