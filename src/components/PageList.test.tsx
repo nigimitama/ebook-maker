@@ -230,6 +230,16 @@ describe('PageList', () => {
     expect(screen.getByAltText('page 3').style.transform).toBe('')
   })
 
+  // 画質はリサイズ・圧縮の工程で決めるので、それより前の工程では目印を出さない。
+  it('hides the quality badge unless asked to show it', () => {
+    const { rerender } = render(<PageList {...baseProps()} />)
+    expect(screen.queryByTestId('quality-badge-a')).not.toBeInTheDocument()
+    expect(screen.queryByText('画質 75')).not.toBeInTheDocument()
+
+    rerender(<PageList {...baseProps()} showQualityBadge />)
+    expect(screen.getByTestId('quality-badge-a')).toHaveTextContent('画質 75')
+  })
+
   // 補正の工程では、選んで拡大表示するだけの一覧にする。
   describe('select mode', () => {
     const image = { data: new Uint8ClampedArray(16).fill(100), width: 2, height: 2 }

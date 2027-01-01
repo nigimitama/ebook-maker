@@ -5,6 +5,7 @@ import { ImportPanel } from './components/ImportPanel'
 import { PageList } from './components/PageList'
 import { AdjustmentEditor } from './components/AdjustmentEditor'
 import type { AdjustmentSection } from './components/AdjustmentEditor'
+import { BulkAdjustBar } from './components/BulkAdjustBar'
 import { OcrReview } from './components/OcrReview'
 import { useChapters } from './hooks/useChapters'
 import { ChaptersStep } from './components/ChaptersStep'
@@ -342,6 +343,17 @@ export function App() {
             <h2 className="step-header__title">{STEPS[step]}</h2>
             <p className="step-header__desc">{STEP_DESCRIPTIONS[step]}</p>
           </header>
+          {adjustSection && (
+            <BulkAdjustBar
+              section={adjustSection}
+              disabled={book.pages.length === 0}
+              onAutoAdjustAllPages={() => void book.autoAdjustAllPages()}
+              onEstimateSkewAllPages={() => void book.estimateSkewAllPages()}
+              skewProgress={book.skewProgress}
+              uncertainRotationCount={uncertainRotationPageIds.length}
+              onSelectNextUncertainPage={selectNextUncertainPage}
+            />
+          )}
           {step === STEP_IMPORT && (
             <>
               <ImportPanel
@@ -388,6 +400,8 @@ export function App() {
                   // 補助線は傾き補正工程でだけ拡大表示にも出す
                   showGuides={adjustSection === 'rotation' ? showRotationGuides : undefined}
                   onShowGuidesChange={adjustSection === 'rotation' ? setShowRotationGuides : undefined}
+                  // 画質はリサイズ・圧縮の工程で決めるので、その工程でだけ出す
+                  showQualityBadge={adjustSection === 'output'}
                 />
               </div>
               <div className="page-adjust-layout__preview">
@@ -401,17 +415,12 @@ export function App() {
                       onApplyResizeToAllPages={() => book.applyResizeToAllPages(selectedPage.id)}
                       onApplyQualityToAllPages={() => book.applyQualityToAllPages(selectedPage.id)}
                       onApplyToneToAllPages={() => book.applyToneToAllPages(selectedPage.id)}
-                      onAutoAdjustAllPages={() => book.autoAdjustAllPages()}
                       lastBulkAdjust={
                         book.lastBulkAdjust && BULK_ADJUST_SECTION[book.lastBulkAdjust] === adjustSection
                           ? book.lastBulkAdjust
                           : null
                       }
                       onUndoBulkAdjust={() => void book.undoBulkAdjust()}
-                      onEstimateSkewAllPages={() => void book.estimateSkewAllPages()}
-                      skewProgress={book.skewProgress}
-                      uncertainRotationCount={uncertainRotationPageIds.length}
-                      onSelectNextUncertainPage={selectNextUncertainPage}
                       showGuides={showRotationGuides}
                       onShowGuidesChange={setShowRotationGuides}
                     />

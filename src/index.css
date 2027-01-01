@@ -532,6 +532,19 @@ label {
   border-radius: 999px;
 }
 
+/* — 補正工程の一括操作: 工程の見出しとページ一覧の間に置く — */
+.bulk-adjust-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.bulk-adjust-bar__status {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
 /* — 並べ替え・調整工程: 左に PageList、右にプレビュー(AdjustmentEditor) を並べる — */
 .page-adjust-layout {
   display: flex;
@@ -1020,14 +1033,7 @@ label {
   padding: 6px 10px;
 }
 
-.adjustment-editor__auto {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.adjustment-editor__controls fieldset > button,
-.adjustment-editor__auto button {
+.adjustment-editor__controls fieldset > button {
   font-size: 13px;
   padding: 6px 10px;
 }

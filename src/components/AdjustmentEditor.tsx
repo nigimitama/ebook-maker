@@ -22,18 +22,9 @@ interface AdjustmentEditorProps {
   onApplyResizeToAllPages: () => void
   onApplyQualityToAllPages: () => void
   onApplyToneToAllPages: () => void
-  onAutoAdjustAllPages: () => void
   /** 取り消せる直前の一括調整の名前(なければ null)。 */
   lastBulkAdjust?: string | null
   onUndoBulkAdjust?: () => void
-  /** 全ページの傾きを推定して補正角度を入れる。未指定ならボタンを出さない。 */
-  onEstimateSkewAllPages?: () => void
-  /** 傾き推定の進み具合(推定中でなければ null)。 */
-  skewProgress?: { done: number; total: number } | null
-  /** 傾きが「要確認」のページの枚数。 */
-  uncertainRotationCount?: number
-  /** 次の「要確認」ページを選ぶ。 */
-  onSelectNextUncertainPage?: () => void
   /**
    * 傾き補正の補助線を出すか。拡大表示の切り替えと状態をそろえるため親が持てる。
    * 未指定なら部品の中で持つ。
@@ -60,13 +51,8 @@ export function AdjustmentEditor({
   onApplyResizeToAllPages,
   onApplyQualityToAllPages,
   onApplyToneToAllPages,
-  onAutoAdjustAllPages,
   lastBulkAdjust = null,
   onUndoBulkAdjust,
-  onEstimateSkewAllPages,
-  skewProgress = null,
-  uncertainRotationCount = 0,
-  onSelectNextUncertainPage,
   showGuides: showGuidesProp,
   onShowGuidesChange,
 }: AdjustmentEditorProps) {
@@ -167,14 +153,9 @@ export function AdjustmentEditor({
               />
               <span data-testid="contrast-value">{adjustment.contrast}</span>
             </label>
-            <div className="adjustment-editor__auto">
-              <button type="button" onClick={onApplyToneToAllPages}>
-                他のページにも適用
-              </button>
-              <button type="button" data-testid="auto-adjust-all" onClick={onAutoAdjustAllPages}>
-                全ページを自動補正
-              </button>
-            </div>
+            <button type="button" onClick={onApplyToneToAllPages}>
+              他のページにも適用
+            </button>
           </fieldset>
         )}
         {showRotation && (
@@ -237,37 +218,6 @@ export function AdjustmentEditor({
                 補助線を表示
               </label>
             </div>
-            {onEstimateSkewAllPages && (
-              <div className="adjustment-editor__rotation-row">
-                <button
-                  type="button"
-                  data-testid="estimate-skew-all"
-                  disabled={skewProgress !== null}
-                  onClick={onEstimateSkewAllPages}
-                >
-                  {skewProgress
-                    ? `傾きを推定中 ${skewProgress.done}/${skewProgress.total}`
-                    : '全ページの傾きを自動補正'}
-                </button>
-                {uncertainRotationCount > 0 && (
-                  <>
-                    <span data-testid="uncertain-rotation-count">
-                      要確認のページが {uncertainRotationCount} 枚
-                    </span>
-                    {onSelectNextUncertainPage && (
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        data-testid="next-uncertain-page"
-                        onClick={onSelectNextUncertainPage}
-                      >
-                        次の要確認ページへ
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
           </fieldset>
         )}
         {showOutput && (
