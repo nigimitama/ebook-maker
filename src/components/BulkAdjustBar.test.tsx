@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { BulkAdjustBar } from './BulkAdjustBar'
 
@@ -57,5 +57,31 @@ describe('BulkAdjustBar', () => {
   it('shows nothing on the リサイズ・圧縮 step', () => {
     renderBar({ section: 'output' })
     expect(screen.queryByTestId('bulk-adjust-bar')).not.toBeInTheDocument()
+  })
+
+  // 一括操作は全ページを上書きするので、その操作の隣で取り消せるようにする。
+  describe('直前の一括調整の取り消し', () => {
+    it('offers to undo the last bulk adjustment by name next to the bulk action', () => {
+      const onUndoBulkAdjust = vi.fn()
+      renderBar({ lastBulkAdjust: '全ページを自動補正', onUndoBulkAdjust })
+      const bar = screen.getByTestId('bulk-adjust-bar')
+      expect(within(bar).getByRole('status')).toHaveTextContent('全ページを自動補正しました')
+      fireEvent.click(within(bar).getByRole('button', { name: '「全ページを自動補正」を取り消す' }))
+      expect(onUndoBulkAdjust).toHaveBeenCalled()
+    })
+
+    it('shows no undo when there is nothing to undo', () => {
+      renderBar({ section: 'rotation', lastBulkAdjust: null, onUndoBulkAdjust: vi.fn() })
+      expect(screen.queryByRole('button', { name: /を取り消す/ })).not.toBeInTheDocument()
+    })
+
+    it('shows the undo on the リサイズ・圧縮 step too', () => {
+      renderBar({ section: 'output', lastBulkAdjust: '画質を他のページに適用', onUndoBulkAdjust: vi.fn() })
+      expect(
+        within(screen.getByTestId('bulk-adjust-bar')).getByRole('button', {
+          name: '「画質を他のページに適用」を取り消す',
+        }),
+      ).toBeInTheDocument()
+    })
   })
 })

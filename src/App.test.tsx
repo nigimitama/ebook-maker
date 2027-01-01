@@ -374,7 +374,11 @@ describe('App', () => {
     render(<App />)
     fireEvent.click(screen.getByText('次へ'))
     fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
-    fireEvent.click(screen.getByRole('button', { name: '「全ページを自動補正」を取り消す' }))
+    // プレビューの下ではなく、自動補正ボタンと同じ上部のバーに出す
+    const undo = screen.getByRole('button', { name: '「全ページを自動補正」を取り消す' })
+    expect(within(screen.getByTestId('bulk-adjust-bar')).getByTestId('auto-adjust-all')).toBeInTheDocument()
+    expect(screen.getByTestId('bulk-adjust-bar')).toContainElement(undo)
+    fireEvent.click(undo)
     expect(props.undoBulkAdjust).toHaveBeenCalled()
   })
 
@@ -395,7 +399,9 @@ describe('App', () => {
     expect(screen.queryByRole('button', { name: /を取り消す/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('傾き補正へ進む'))
     expect(
-      screen.getByRole('button', { name: '「全ページの傾きを自動補正」を取り消す' }),
+      within(screen.getByTestId('bulk-adjust-bar')).getByRole('button', {
+        name: '「全ページの傾きを自動補正」を取り消す',
+      }),
     ).toBeInTheDocument()
   })
 
