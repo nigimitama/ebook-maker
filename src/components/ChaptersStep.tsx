@@ -6,6 +6,7 @@ import { defaultBodyStartIndex, parseToc } from '../lib/toc/parseToc'
 import type { Chapter, PageEntry, RawImage, TocSelection } from '../types'
 import { OcrLineList } from './OcrLineList'
 import { AdjustedPreview, ZoomModal } from './ZoomModal'
+import { ZoomThumbButton } from './ZoomThumbButton'
 
 export interface TocOcrPanelProps {
   result: OcrResult | undefined
@@ -196,17 +197,16 @@ export function ChaptersStep({
             return (
               <label key={p.id} className="chapters-step__page">
                 {thumbnails[p.id] && (
-                  <button
-                    type="button"
+                  <ZoomThumbButton
                     className="chapters-step__thumb-btn"
-                    aria-label={`${i + 1}枚目を拡大表示`}
+                    ariaLabel={`${i + 1}枚目を拡大表示`}
                     onClick={(event) => {
                       event.stopPropagation()
                       setZoomPageId(p.id)
                     }}
                   >
                     <img src={thumbnails[p.id]} alt="" />
-                  </button>
+                  </ZoomThumbButton>
                 )}
                 <input
                   type="checkbox"
@@ -273,14 +273,13 @@ export function ChaptersStep({
         {chapters.map((chapter, i) => (
           <div key={chapter.id} className="chapters-step__row">
             {thumbnails[chapter.pageId] && (
-              <button
-                type="button"
+              <ZoomThumbButton
                 className="chapters-step__thumb-btn"
-                aria-label={`章${i + 1}の開始ページを拡大表示`}
+                ariaLabel={`章${i + 1}の開始ページを拡大表示`}
                 onClick={() => setZoomPageId(chapter.pageId)}
               >
                 <img src={thumbnails[chapter.pageId]} alt="" />
-              </button>
+              </ZoomThumbButton>
             )}
             <input
               type="text"

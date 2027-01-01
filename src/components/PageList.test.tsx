@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { PageList } from './PageList'
 import type { AdjustmentParams, PageEntry } from '../types'
 
@@ -260,7 +260,12 @@ describe('PageList', () => {
           compareBefore={compareBefore}
         />,
       )
-      fireEvent.click(screen.getByAltText('page 1'))
+      // サムネイルが拡大表示できること(補正前後の比較)を文面と虫眼鏡で示す。
+      expect(screen.getByText('サムネイルをクリックすると、補正前と補正後を並べて拡大表示します')).toBeInTheDocument()
+      const thumbButton = screen.getByRole('button', { name: 'scan-01.pngを拡大表示' })
+      expect(thumbButton).toHaveAttribute('title', 'クリックで拡大')
+      expect(within(thumbButton).getByTestId('zoom-thumb-hint')).toBeInTheDocument()
+      fireEvent.click(thumbButton)
       expect(screen.getByTestId('before-after')).toBeInTheDocument()
       expect(screen.getByText('補正前')).toBeInTheDocument()
       expect(screen.getByText('補正後')).toBeInTheDocument()
@@ -271,6 +276,7 @@ describe('PageList', () => {
 
     it('shows only the adjusted page in the enlarged view without compareBefore', () => {
       render(<PageList {...baseProps()} selectedPageId="a" selectedImage={image} />)
+      expect(screen.getByText('サムネイルをクリックすると拡大表示します')).toBeInTheDocument()
       fireEvent.click(screen.getByAltText('page 1'))
       expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
       expect(screen.getByTestId('thumb-modal-canvas')).toBeInTheDocument()
