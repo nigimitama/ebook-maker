@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { DEFAULT_JPEG_QUALITY } from '../types'
 import type { AdjustmentParams, PageEntry, RawImage } from '../types'
-import { AdjustedPreview, BeforeAfterPreview, ZoomModal } from './ZoomModal'
+import { PageZoomModal } from './PageZoomModal'
 import { ZoomThumbButton } from './ZoomThumbButton'
 import { pageDisplayName, pageSortState, sortIdsByName } from '../lib/pageOrder'
 
@@ -354,39 +354,15 @@ export function PageList({
       </ul>
 
       {previewPage && (
-        <ZoomModal
-          label={previewPage.fileName ?? `page ${previewPage.order + 1}`}
+        <PageZoomModal
+          page={previewPage}
+          selectedPageId={selectedPageId}
+          selectedImage={selectedImage}
           onClose={() => setPreviewPageId(null)}
-          wide={compareBefore !== undefined}
-          extraControls={
-            showGuides !== undefined && onShowGuidesChange ? (
-              <label className="zoom-pane__guides-toggle">
-                <input
-                  type="checkbox"
-                  checked={showGuides}
-                  data-testid="zoom-guides-toggle"
-                  onChange={(event) => onShowGuidesChange(event.target.checked)}
-                />
-                補助線を表示
-              </label>
-            ) : undefined
-          }
-        >
-          {previewPage.id === selectedPageId && selectedImage ? (
-            compareBefore ? (
-              <BeforeAfterPreview
-                image={selectedImage}
-                before={compareBefore(previewPage.adjustment)}
-                after={previewPage.adjustment}
-                showGuides={showGuides}
-              />
-            ) : (
-              <AdjustedPreview image={selectedImage} adjustment={previewPage.adjustment} showGuides={showGuides} />
-            )
-          ) : (
-            <div className="thumb-modal__loading">loading...</div>
-          )}
-        </ZoomModal>
+          compareBefore={compareBefore}
+          showGuides={showGuides}
+          onShowGuidesChange={onShowGuidesChange}
+        />
       )}
     </div>
   )

@@ -3,6 +3,7 @@ import { BULK_ADJUST_LABELS, useBook } from './hooks/useBook'
 import { useOcr } from './hooks/useOcr'
 import { ImportPanel } from './components/ImportPanel'
 import { PageList } from './components/PageList'
+import { PageZoomModal } from './components/PageZoomModal'
 import { AdjustmentEditor } from './components/AdjustmentEditor'
 import type { AdjustmentSection } from './components/AdjustmentEditor'
 import { BulkAdjustBar } from './components/BulkAdjustBar'
@@ -86,6 +87,10 @@ export function App() {
   const [step, setStep] = useState(0)
   // 傾き補正の補助線。プレビューと拡大表示(補正前後)で同じ状態を使う。
   const [showRotationGuides, setShowRotationGuides] = useState(false)
+  // 右側のプレビューから開いた拡大表示の工程(閉じていれば null)。工程を移ったら
+  // 持ち越さない(一覧側は key で作り直して閉じるのに合わせる)。
+  const [previewZoomStep, setPreviewZoomStep] = useState<number | null>(null)
+  if (previewZoomStep !== null && previewZoomStep !== step) setPreviewZoomStep(null)
   const [maxStep, setMaxStep] = useState(0)
   // 実際に開いた工程。スキップで飛び越えた工程は、選べても「済」には見せない。
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
@@ -423,6 +428,7 @@ export function App() {
                       onUndoBulkAdjust={() => void book.undoBulkAdjust()}
                       showGuides={showRotationGuides}
                       onShowGuidesChange={setShowRotationGuides}
+                      onZoom={() => setPreviewZoomStep(step)}
                     />
                   ) : (
                     // 画素の準備が整うまでの繋ぎ。ここでエディタごと消すと、ページを
@@ -431,6 +437,17 @@ export function App() {
                       プレビューを準備中...
                     </div>
                   ))}
+                {selectedPage && previewZoomStep === step && (
+                  <PageZoomModal
+                    page={selectedPage}
+                    selectedPageId={book.selectedPageId}
+                    selectedImage={book.selectedImage}
+                    onClose={() => setPreviewZoomStep(null)}
+                    compareBefore={COMPARE_BEFORE_BY_STEP[step]}
+                    showGuides={adjustSection === 'rotation' ? showRotationGuides : undefined}
+                    onShowGuidesChange={adjustSection === 'rotation' ? setShowRotationGuides : undefined}
+                  />
+                )}
               </div>
             </div>
           )}
