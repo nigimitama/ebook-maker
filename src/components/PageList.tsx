@@ -78,6 +78,11 @@ interface PageListProps {
    */
   showGuides?: boolean
   onShowGuidesChange?: (show: boolean) => void
+  /**
+   * 各ページに画質(JPEG品質)の目印を出すか。画質を決めるリサイズ・圧縮の工程より前では
+   * 意味がないので、既定では出さない。
+   */
+  showQualityBadge?: boolean
 }
 
 export type PageListMode = 'arrange' | 'select'
@@ -99,6 +104,7 @@ export function PageList({
   compareBefore,
   showGuides,
   onShowGuidesChange,
+  showQualityBadge = false,
 }: PageListProps) {
   const canArrange = mode === 'arrange'
   const draggedId = useRef<string | null>(null)
@@ -307,16 +313,18 @@ export function PageList({
                           {resizeLabel(page.adjustment)}
                         </span>
                       )}
-                      <span
-                        className={
-                          (page.adjustment.quality ?? DEFAULT_JPEG_QUALITY) === DEFAULT_JPEG_QUALITY
-                            ? 'page-row__quality-badge page-row__quality-badge--default'
-                            : 'page-row__quality-badge'
-                        }
-                        data-testid={`quality-badge-${page.id}`}
-                      >
-                        {qualityLabel(page.adjustment)}
-                      </span>
+                      {showQualityBadge && (
+                        <span
+                          className={
+                            (page.adjustment.quality ?? DEFAULT_JPEG_QUALITY) === DEFAULT_JPEG_QUALITY
+                              ? 'page-row__quality-badge page-row__quality-badge--default'
+                              : 'page-row__quality-badge'
+                          }
+                          data-testid={`quality-badge-${page.id}`}
+                        >
+                          {qualityLabel(page.adjustment)}
+                        </span>
+                      )}
                     </span>
                   </span>
                   {canArrange && (

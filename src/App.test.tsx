@@ -136,6 +136,62 @@ describe('App', () => {
     expect(screen.getByTestId('rotation-slider')).toBeInTheDocument()
   })
 
+  // 全ページの一括補正は、工程の見出しとページ一覧の間に置く。
+  it('places the all-pages auto adjust buttons between the step header and the page list', () => {
+    const autoAdjustAllPages = vi.fn(async () => {})
+    const estimateSkewAllPages = vi.fn(async () => {})
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({
+        pages: [page],
+        thumbnails: { a: 'blob:a' },
+        selectedPageId: 'a',
+        selectedImage,
+        autoAdjustAllPages,
+        estimateSkewAllPages,
+      }),
+    )
+    const { container } = render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+
+    function expectBetweenHeaderAndList(button: HTMLElement) {
+      const header = container.querySelector('.step-header')!
+      const layout = container.querySelector('.page-adjust-layout')!
+      expect(layout.contains(button)).toBe(false)
+      expect(header.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(button.compareDocumentPosition(layout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
+    expectBetweenHeaderAndList(screen.getByTestId('auto-adjust-all'))
+    fireEvent.click(screen.getByTestId('auto-adjust-all'))
+    expect(autoAdjustAllPages).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('傾き補正へ進む'))
+    expect(screen.queryByTestId('auto-adjust-all')).not.toBeInTheDocument()
+    expectBetweenHeaderAndList(screen.getByTestId('estimate-skew-all'))
+    fireEvent.click(screen.getByTestId('estimate-skew-all'))
+    expect(estimateSkewAllPages).toHaveBeenCalled()
+
+    fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+    expect(screen.queryByTestId('bulk-adjust-bar')).not.toBeInTheDocument()
+  })
+
+  // 画質の目印はリサイズ・圧縮の工程からだけ出す。
+  it('shows the quality badge only on the リサイズ・圧縮 step', () => {
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({ pages: [page], thumbnails: { a: 'blob:a' }, selectedPageId: 'a', selectedImage }),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+    expect(screen.queryByTestId('quality-badge-a')).not.toBeInTheDocument()
+    for (const next of ['明るさ・コントラスト補正へ進む', '傾き補正へ進む']) {
+      fireEvent.click(screen.getByText(next))
+      expect(screen.queryByTestId('quality-badge-a')).not.toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+    expect(screen.getByTestId('quality-badge-a')).toHaveTextContent('画質 75')
+  })
+
   // サムネイルの拡大表示で、補正の工程では補正前と補正後を並べる。
   it('compares before and after in the enlarged view on the 明るさ・コントラスト補正 and 傾き補正 steps', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(

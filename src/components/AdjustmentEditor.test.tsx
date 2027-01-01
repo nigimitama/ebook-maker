@@ -18,7 +18,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     expect(screen.getByTestId('brightness-slider')).toHaveValue('15')
@@ -35,7 +34,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.change(screen.getByTestId('brightness-slider'), { target: { value: '30' } })
@@ -52,7 +50,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.change(screen.getByTestId('contrast-slider'), { target: { value: '-40' } })
@@ -69,7 +66,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={onApplyResizeToAllPages}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.click(screen.getByText('リサイズを他のページにも適用'))
@@ -86,7 +82,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={onApplyQualityToAllPages}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.click(screen.getByText('画質を他のページにも適用'))
@@ -103,28 +98,10 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={onApplyToneToAllPages}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.click(screen.getByText('他のページにも適用'))
     expect(onApplyToneToAllPages).toHaveBeenCalled()
-  })
-
-  it('calls onAutoAdjustAllPages when the all-pages auto-adjust button is clicked', () => {
-    const onAutoAdjustAllPages = vi.fn()
-    render(
-      <AdjustmentEditor
-        image={image()}
-        adjustment={{ brightness: 0, contrast: 0 }}
-        onAdjustmentChange={vi.fn()}
-        onApplyResizeToAllPages={vi.fn()}
-        onApplyQualityToAllPages={vi.fn()}
-        onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={onAutoAdjustAllPages}
-      />,
-    )
-    fireEvent.click(screen.getByTestId('auto-adjust-all'))
-    expect(onAutoAdjustAllPages).toHaveBeenCalled()
   })
 
   it('defaults to no resize and a JPEG quality of 75 when unset', () => {
@@ -136,7 +113,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     expect(screen.getByTestId('resize-mode-none')).toBeChecked()
@@ -155,7 +131,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.click(screen.getByTestId('resize-mode-width'))
@@ -174,7 +149,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     expect(screen.getByTestId('resize-mode-height')).toBeChecked()
@@ -194,7 +168,6 @@ describe('AdjustmentEditor', () => {
         onApplyResizeToAllPages={vi.fn()}
         onApplyQualityToAllPages={vi.fn()}
         onApplyToneToAllPages={vi.fn()}
-        onAutoAdjustAllPages={vi.fn()}
       />,
     )
     fireEvent.change(screen.getByTestId('quality-slider'), { target: { value: '40' } })
@@ -213,7 +186,6 @@ describe('AdjustmentEditor', () => {
       onApplyResizeToAllPages: vi.fn(),
       onApplyQualityToAllPages: vi.fn(),
       onApplyToneToAllPages: vi.fn(),
-      onAutoAdjustAllPages: vi.fn(),
       onUndoBulkAdjust,
     }
     const { rerender } = render(<AdjustmentEditor {...props} lastBulkAdjust={null} />)
@@ -236,7 +208,6 @@ describe('AdjustmentEditor', () => {
           onApplyResizeToAllPages={vi.fn()}
           onApplyQualityToAllPages={vi.fn()}
           onApplyToneToAllPages={vi.fn()}
-          onAutoAdjustAllPages={vi.fn()}
           {...props}
         />,
       )
@@ -296,31 +267,6 @@ describe('AdjustmentEditor', () => {
       fireEvent.click(screen.getByTestId('rotation-guides-toggle'))
       expect(onShowGuidesChange).toHaveBeenCalledWith(false)
     })
-
-    it('runs the bulk estimate and shows its progress', () => {
-      const onEstimateSkewAllPages = vi.fn()
-      renderEditor({ onEstimateSkewAllPages })
-      fireEvent.click(screen.getByTestId('estimate-skew-all'))
-      expect(onEstimateSkewAllPages).toHaveBeenCalled()
-    })
-
-    it('disables the bulk estimate while it runs', () => {
-      renderEditor({ onEstimateSkewAllPages: vi.fn(), skewProgress: { done: 3, total: 10 } })
-      expect(screen.getByTestId('estimate-skew-all')).toBeDisabled()
-      expect(screen.getByTestId('estimate-skew-all')).toHaveTextContent('3/10')
-    })
-
-    it('counts uncertain pages and moves to the next one', () => {
-      const onSelectNextUncertainPage = vi.fn()
-      renderEditor({
-        onEstimateSkewAllPages: vi.fn(),
-        uncertainRotationCount: 4,
-        onSelectNextUncertainPage,
-      })
-      expect(screen.getByTestId('uncertain-rotation-count')).toHaveTextContent('4 枚')
-      fireEvent.click(screen.getByTestId('next-uncertain-page'))
-      expect(onSelectNextUncertainPage).toHaveBeenCalled()
-    })
   })
 
   // 工程ごとに、その工程の調整項目だけを出す。
@@ -335,8 +281,6 @@ describe('AdjustmentEditor', () => {
           onApplyResizeToAllPages={vi.fn()}
           onApplyQualityToAllPages={vi.fn()}
           onApplyToneToAllPages={vi.fn()}
-          onAutoAdjustAllPages={vi.fn()}
-          onEstimateSkewAllPages={vi.fn()}
         />,
       )
     }
@@ -344,7 +288,8 @@ describe('AdjustmentEditor', () => {
     it('shows only brightness and contrast for tone', () => {
       renderSection('tone')
       expect(screen.getByTestId('brightness-slider')).toBeInTheDocument()
-      expect(screen.getByTestId('auto-adjust-all')).toBeInTheDocument()
+      // 全ページの一括補正はエディタではなく工程の見出しの下(BulkAdjustBar)に出す
+      expect(screen.queryByTestId('auto-adjust-all')).not.toBeInTheDocument()
       expect(screen.queryByTestId('rotation-slider')).not.toBeInTheDocument()
       expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
       expect(screen.queryByTestId('resize-mode-none')).not.toBeInTheDocument()
@@ -353,7 +298,7 @@ describe('AdjustmentEditor', () => {
     it('shows only the rotation controls for rotation', () => {
       renderSection('rotation')
       expect(screen.getByTestId('rotation-slider')).toBeInTheDocument()
-      expect(screen.getByTestId('estimate-skew-all')).toBeInTheDocument()
+      expect(screen.queryByTestId('estimate-skew-all')).not.toBeInTheDocument()
       expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
       expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
     })
