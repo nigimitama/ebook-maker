@@ -808,6 +808,21 @@ label {
   max-height: calc(75vh - 32px);
 }
 
+/* 拡大表示で補助線を重ねるための枠。canvas と同じ大きさになる。 */
+.guide-wrap {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.zoom-pane__guides-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
 .before-after__label {
   font-size: 13px;
   font-weight: 600;
@@ -867,13 +882,18 @@ label {
   display: block;
 }
 
-.adjustment-editor__guides {
+.guide-overlay {
   position: absolute;
-  inset: 0 0 4px;
+  inset: 0;
   pointer-events: none;
   background-image:
     repeating-linear-gradient(to bottom, transparent 0 calc(10% - 1px), rgb(255 0 80 / 0.45) calc(10% - 1px) 10%),
     repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), rgb(255 0 80 / 0.45) calc(10% - 1px) 10%);
+}
+
+/* プレビューの canvas は下に 4px の余白を持つので、その分だけ補助線を縮める。 */
+.adjustment-editor__canvas-wrap .guide-overlay {
+  bottom: 4px;
 }
 
 .adjustment-editor__undo {

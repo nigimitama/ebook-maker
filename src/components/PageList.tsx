@@ -71,6 +71,12 @@ interface PageListProps {
    * 未指定なら補正後だけを見せる。
    */
   compareBefore?: (adjustment: AdjustmentParams) => AdjustmentParams
+  /**
+   * 拡大表示の補正前後に補助線を重ねるか(傾き補正工程)。指定したときだけ
+   * 拡大表示に「補助線を表示」の切り替えを出す。プレビュー側の切り替えと同じ状態を使う。
+   */
+  showGuides?: boolean
+  onShowGuidesChange?: (show: boolean) => void
 }
 
 export type PageListMode = 'arrange' | 'select'
@@ -90,6 +96,8 @@ export function PageList({
   onDelete,
   onConfirmMerge,
   compareBefore,
+  showGuides,
+  onShowGuidesChange,
 }: PageListProps) {
   const canArrange = mode === 'arrange'
   const draggedId = useRef<string | null>(null)
@@ -342,6 +350,19 @@ export function PageList({
           label={previewPage.fileName ?? `page ${previewPage.order + 1}`}
           onClose={() => setPreviewPageId(null)}
           wide={compareBefore !== undefined}
+          extraControls={
+            showGuides !== undefined && onShowGuidesChange ? (
+              <label className="zoom-pane__guides-toggle">
+                <input
+                  type="checkbox"
+                  checked={showGuides}
+                  data-testid="zoom-guides-toggle"
+                  onChange={(event) => onShowGuidesChange(event.target.checked)}
+                />
+                補助線を表示
+              </label>
+            ) : undefined
+          }
         >
           {previewPage.id === selectedPageId && selectedImage ? (
             compareBefore ? (
@@ -349,9 +370,10 @@ export function PageList({
                 image={selectedImage}
                 before={compareBefore(previewPage.adjustment)}
                 after={previewPage.adjustment}
+                showGuides={showGuides}
               />
             ) : (
-              <AdjustedPreview image={selectedImage} adjustment={previewPage.adjustment} />
+              <AdjustedPreview image={selectedImage} adjustment={previewPage.adjustment} showGuides={showGuides} />
             )
           ) : (
             <div className="thumb-modal__loading">loading...</div>

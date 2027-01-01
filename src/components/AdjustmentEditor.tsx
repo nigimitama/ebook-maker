@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { applyAdjustment } from '../lib/applyAdjustment'
 import { DEFAULT_JPEG_QUALITY, DEFAULT_RESIZE_HEIGHT, DEFAULT_RESIZE_WIDTH } from '../types'
 import type { AdjustmentParams, RawImage, ResizeMode } from '../types'
+import { GuideOverlay } from './GuideOverlay'
 
 /**
  * どの調整項目を出すか。工程ごとに分けて見せる。
@@ -33,6 +34,12 @@ interface AdjustmentEditorProps {
   uncertainRotationCount?: number
   /** 次の「要確認」ページを選ぶ。 */
   onSelectNextUncertainPage?: () => void
+  /**
+   * 傾き補正の補助線を出すか。拡大表示の切り替えと状態をそろえるため親が持てる。
+   * 未指定なら部品の中で持つ。
+   */
+  showGuides?: boolean
+  onShowGuidesChange?: (show: boolean) => void
 }
 
 /** スライダーで動かせる範囲(度)。スキャンの傾きは小さいので狭くして細かく動かせるようにする。 */
@@ -60,9 +67,16 @@ export function AdjustmentEditor({
   skewProgress = null,
   uncertainRotationCount = 0,
   onSelectNextUncertainPage,
+  showGuides: showGuidesProp,
+  onShowGuidesChange,
 }: AdjustmentEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [showGuides, setShowGuides] = useState(false)
+  const [localShowGuides, setLocalShowGuides] = useState(false)
+  const showGuides = showGuidesProp ?? localShowGuides
+  function setShowGuides(show: boolean) {
+    setLocalShowGuides(show)
+    onShowGuidesChange?.(show)
+  }
   const rotation = adjustment.rotation ?? 0
   const resizeMode = adjustment.resizeMode ?? 'none'
   const resizeWidth = adjustment.resizeWidth ?? DEFAULT_RESIZE_WIDTH
@@ -105,7 +119,7 @@ export function AdjustmentEditor({
           className="adjustment-editor__canvas"
         />
         {showRotation && showGuides && (
-          <div className="adjustment-editor__guides" data-testid="rotation-guides" aria-hidden="true" />
+          <GuideOverlay />
         )}
       </div>
       {lastBulkAdjust && onUndoBulkAdjust && (

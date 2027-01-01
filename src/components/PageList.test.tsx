@@ -269,6 +269,38 @@ describe('PageList', () => {
       expect(compareBefore).toHaveBeenCalledWith({ brightness: 30, contrast: 0 })
     })
 
+    it('toggles guide lines over both before and after in the enlarged view', () => {
+      const onShowGuidesChange = vi.fn()
+      const props = {
+        ...baseProps(),
+        mode: 'select' as const,
+        selectedPageId: 'a',
+        selectedImage: image,
+        compareBefore: (adjustment: AdjustmentParams) => ({ ...adjustment, rotation: 0 }),
+        onShowGuidesChange,
+      }
+      const { rerender } = render(<PageList {...props} showGuides={false} />)
+      fireEvent.click(screen.getByAltText('page 1'))
+      const toggle = screen.getByTestId('zoom-guides-toggle')
+      expect(toggle).not.toBeChecked()
+      expect(screen.queryByTestId('thumb-modal-canvas-before-guides')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('thumb-modal-canvas-guides')).not.toBeInTheDocument()
+
+      fireEvent.click(toggle)
+      expect(onShowGuidesChange).toHaveBeenCalledWith(true)
+
+      rerender(<PageList {...props} showGuides={true} />)
+      expect(screen.getByTestId('zoom-guides-toggle')).toBeChecked()
+      expect(screen.getByTestId('thumb-modal-canvas-before-guides')).toBeInTheDocument()
+      expect(screen.getByTestId('thumb-modal-canvas-guides')).toBeInTheDocument()
+    })
+
+    it('does not offer the guide toggle in the enlarged view without showGuides', () => {
+      render(<PageList {...baseProps()} selectedPageId="a" selectedImage={image} />)
+      fireEvent.click(screen.getByAltText('page 1'))
+      expect(screen.queryByTestId('zoom-guides-toggle')).not.toBeInTheDocument()
+    })
+
     it('shows only the adjusted page in the enlarged view without compareBefore', () => {
       render(<PageList {...baseProps()} selectedPageId="a" selectedImage={image} />)
       fireEvent.click(screen.getByAltText('page 1'))
