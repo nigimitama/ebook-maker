@@ -40,6 +40,17 @@ function mockBook(overrides: Partial<UseBookResult> = {}): UseBookResult {
   }
 }
 
+// 読み込み → 並べ替え → 補正3工程 → OCR確認・修正 と「進む」で進める。
+function advanceToOcr() {
+  fireEvent.click(screen.getByText('次へ'))
+  fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
+  fireEvent.click(screen.getByText('傾き補正へ進む'))
+  fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+  fireEvent.click(screen.getByText('OCRへ進む'))
+}
+
+const selectedImage = { data: new Uint8ClampedArray(16), width: 2, height: 2 }
+
 const page = {
   id: 'a',
   order: 0,
@@ -58,21 +69,25 @@ describe('App', () => {
     expect(screen.getByText('次へ')).toBeDisabled()
   })
 
-  it('advances to the 並べ替え・調整 step and shows the page list and merge action', () => {
+  it('advances to the 並べ替え step and shows the page list and merge action, without adjustment controls', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
     fireEvent.click(screen.getByText('次へ'))
     expect(screen.getByText('見開き結合')).toBeInTheDocument()
+    expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
   })
 
-  it('shows the six steps of the flow', () => {
+  it('shows the nine steps of the flow', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(mockBook())
     render(<App />)
     for (const label of [
       '読み込み',
-      '並べ替え・調整',
+      '並べ替え',
+      '明るさ・コントラスト補正',
+      '傾き補正',
+      'リサイズ・圧縮',
       'OCR確認・修正',
       'タイトルの設定',
       '目次の作成',
@@ -82,14 +97,67 @@ describe('App', () => {
     }
   })
 
-  it('advances from 並べ替え・調整 to the OCR確認・修正 step', () => {
+  it('advances from 並べ替え through the three adjustment steps to the OCR確認・修正 step', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('次へ'))
-    fireEvent.click(screen.getByText('OCRへ進む'))
+    advanceToOcr()
     expect(screen.getByText('このページをOCR')).toBeInTheDocument()
+  })
+
+  // 補正の各工程は、その工程の調整項目だけを出す。並べ替えの操作も出さない。
+  it('shows only the controls of each adjustment step', () => {
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({ pages: [page], thumbnails: { a: 'blob:a' }, selectedPageId: 'a', selectedImage }),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
+    expect(screen.getByTestId('brightness-slider')).toBeInTheDocument()
+    expect(screen.queryByTestId('rotation-slider')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
+    expect(screen.queryByText('見開き結合')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('傾き補正へ進む'))
+    expect(screen.getByTestId('rotation-slider')).toBeInTheDocument()
+    expect(screen.getByTestId('estimate-skew-all')).toBeInTheDocument()
+    expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+    expect(screen.getByTestId('quality-slider')).toBeInTheDocument()
+    expect(screen.getByTestId('resize-mode-none')).toBeInTheDocument()
+    expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('rotation-slider')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('戻る'))
+    expect(screen.getByTestId('rotation-slider')).toBeInTheDocument()
+  })
+
+  // サムネイルの拡大表示で、補正の工程では補正前と補正後を並べる。
+  it('compares before and after in the enlarged view on the 明るさ・コントラスト補正 and 傾き補正 steps', () => {
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({ pages: [page], thumbnails: { a: 'blob:a' }, selectedPageId: 'a', selectedImage }),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByRole('button', { name: 'ページ 1を拡大表示' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('閉じる'))
+
+    for (const next of ['明るさ・コントラスト補正へ進む', '傾き補正へ進む']) {
+      fireEvent.click(screen.getByText(next))
+      fireEvent.click(screen.getByRole('button', { name: 'ページ 1を拡大表示' }))
+      expect(screen.getByTestId('before-after')).toBeInTheDocument()
+      fireEvent.click(screen.getByText('閉じる'))
+    }
+
+    fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+    fireEvent.click(screen.getByRole('button', { name: 'ページ 1を拡大表示' }))
+    expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
   })
 
   it('advances from the OCR確認・修正 step to タイトルの設定, then 目次の作成, then to 詳細＆書き出し', () => {
@@ -97,8 +165,7 @@ describe('App', () => {
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('次へ'))
-    fireEvent.click(screen.getByText('OCRへ進む'))
+    advanceToOcr()
     fireEvent.click(screen.getByText('タイトルの設定へ進む'))
     fireEvent.click(screen.getByText('目次の作成へ進む'))
     expect(screen.getByText('章を追加')).toBeInTheDocument()
@@ -113,8 +180,7 @@ describe('App', () => {
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('次へ'))
-    fireEvent.click(screen.getByText('OCRへ進む'))
+    advanceToOcr()
     fireEvent.click(screen.getByText('タイトル・目次の設定をスキップして書き出しへ'))
     expect(screen.getByText('書き出し')).toBeInTheDocument()
     expect(screen.queryByText('章を追加')).not.toBeInTheDocument()
@@ -137,8 +203,7 @@ describe('App', () => {
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('次へ'))
-    fireEvent.click(screen.getByText('OCRへ進む'))
+    advanceToOcr()
     fireEvent.click(screen.getByText('タイトルの設定へ進む'))
     fireEvent.click(screen.getByText('目次の作成へ進む'))
     fireEvent.click(screen.getByText('詳細情報へ進む'))
@@ -147,7 +212,7 @@ describe('App', () => {
   })
 
   // 書き出しの「戻る」は、飛ばしてきた工程ではなく来た工程へ戻す。
-  it('returns from 書き出し to 並べ替え・調整 when OCR was skipped', () => {
+  it('returns from 書き出し to 並べ替え when OCR was skipped', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
@@ -155,7 +220,7 @@ describe('App', () => {
     fireEvent.click(screen.getByText('次へ'))
     fireEvent.click(screen.getByText('OCRをスキップして書き出しへ'))
     expect(screen.queryByText('目次の作成へ戻る')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText('並べ替え・調整へ戻る'))
+    fireEvent.click(screen.getByText('並べ替えへ戻る'))
     expect(screen.getByText('見開き結合')).toBeInTheDocument()
   })
 
@@ -164,8 +229,7 @@ describe('App', () => {
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('次へ'))
-    fireEvent.click(screen.getByText('OCRへ進む'))
+    advanceToOcr()
     fireEvent.click(screen.getByText('タイトル・目次の設定をスキップして書き出しへ'))
     fireEvent.click(screen.getByText('OCR確認・修正へ戻る'))
     expect(screen.getByText('このページをOCR')).toBeInTheDocument()
@@ -180,8 +244,15 @@ describe('App', () => {
     fireEvent.click(screen.getByText('次へ'))
     fireEvent.click(screen.getByText('OCRをスキップして書き出しへ'))
     const railStep = (label: string) => screen.getByText(label, { selector: '.rail span' }).closest('.step')!
-    expect(railStep('並べ替え・調整')).toHaveClass('step--done')
-    for (const label of ['OCR確認・修正', 'タイトルの設定', '目次の作成']) {
+    expect(railStep('並べ替え')).toHaveClass('step--done')
+    for (const label of [
+      '明るさ・コントラスト補正',
+      '傾き補正',
+      'リサイズ・圧縮',
+      'OCR確認・修正',
+      'タイトルの設定',
+      '目次の作成',
+    ]) {
       expect(railStep(label)).toHaveClass('step--skipped')
       expect(railStep(label)).not.toHaveClass('step--done')
     }
@@ -189,33 +260,56 @@ describe('App', () => {
     expect(screen.getByText('章を追加')).toBeInTheDocument()
   })
 
-  it('shows the AdjustmentEditor on the 並べ替え・調整 step once a page is selected and its image is loaded', () => {
+  it('shows the AdjustmentEditor on the 明るさ・コントラスト補正 step once a page is selected and its image is loaded', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(
       mockBook({
         pages: [{ ...page, adjustment: { brightness: 5, contrast: 0 } }],
         thumbnails: { a: 'blob:a' },
         selectedPageId: 'a',
-        selectedImage: { data: new Uint8ClampedArray(16), width: 2, height: 2 },
+        selectedImage,
       }),
     )
     render(<App />)
     fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
     expect(screen.getByTestId('brightness-slider')).toHaveValue('5')
   })
 
-  it('lets the user undo the last bulk adjustment from the 並べ替え・調整 step', () => {
+  it('lets the user undo the last bulk adjustment from the step it was made on', () => {
     const props = mockBook({
       pages: [page],
       thumbnails: { a: 'blob:a' },
       selectedPageId: 'a',
-      selectedImage: { data: new Uint8ClampedArray(16), width: 2, height: 2 },
+      selectedImage,
       lastBulkAdjust: '全ページを自動補正',
     })
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(props)
     render(<App />)
     fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
     fireEvent.click(screen.getByRole('button', { name: '「全ページを自動補正」を取り消す' }))
     expect(props.undoBulkAdjust).toHaveBeenCalled()
+  })
+
+  // 明るさの一括調整の取り消しは、傾き補正の工程には出さない(何を取り消すのか紛らわしいため)。
+  it('shows the bulk undo only on the step of that adjustment', () => {
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({
+        pages: [page],
+        thumbnails: { a: 'blob:a' },
+        selectedPageId: 'a',
+        selectedImage,
+        lastBulkAdjust: '全ページの傾きを自動補正',
+      }),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
+    expect(screen.queryByRole('button', { name: /を取り消す/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('傾き補正へ進む'))
+    expect(
+      screen.getByRole('button', { name: '「全ページの傾きを自動補正」を取り消す' }),
+    ).toBeInTheDocument()
   })
 
   it('shows a placeholder, not another page’s image, while the preview decodes', () => {
@@ -230,11 +324,12 @@ describe('App', () => {
     )
     render(<App />)
     fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
     expect(screen.getByTestId('preview-loading')).toBeInTheDocument()
     expect(screen.queryByTestId('adjustment-canvas')).not.toBeInTheDocument()
   })
 
-  it('selects the first page automatically on entering the 並べ替え・調整 step', () => {
+  it('selects the first page automatically on entering the 並べ替え step', () => {
     const props = mockBook({ pages: [page], thumbnails: { a: 'blob:a' } })
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(props)
     render(<App />)
@@ -289,7 +384,7 @@ describe('App', () => {
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),
     )
     render(<App />)
-    fireEvent.click(screen.getByText('並べ替え・調整'))
+    fireEvent.click(screen.getByText('並べ替え'))
     expect(screen.queryByText('見開き結合')).not.toBeInTheDocument()
     expect(screen.getByText('ファイルを選択')).toBeInTheDocument()
   })

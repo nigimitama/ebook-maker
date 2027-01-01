@@ -23,6 +23,7 @@ npm run test:ocr   # 実OCRモデルを使う重いテスト(e2e-ocr/)。要 npm
 ## Architecture
 
 - `src/hooks/useBook.ts` is the central state/logic hook: import, page selection, adjustments, reorder/delete, merge, undo-clear, metadata, export. `App.tsx` wires it to the step-based UI in `src/components/`.
+- Steps (`STEPS` in `App.tsx`): 読み込み → 並べ替え → 明るさ・コントラスト補正 → 傾き補正 → リサイズ・圧縮 → OCR確認・修正 → タイトルの設定 → 目次の作成 → 詳細＆書き出し. The three adjustment steps share one layout: `PageList mode="select"` (select + zoom only; `compareBefore` shows before/after in the zoom modal) and `AdjustmentEditor section=...` showing only that step's controls. Keep `automationApi`'s `goToStep` description in sync with the step numbers.
 - **Memory management is a core concern.** Decoded RGBA is huge (~15MB per A4 scan), so `useBook` keeps only a small LRU of raw images (`RAW_IMAGE_CACHE_LIMIT`) and downscaled previews/thumbnails (`previewSizes.ts`), re-decoding from the stored Blob on demand. Slider changes are debounced before being written to IndexedDB.
 - `src/lib/imageStore.ts` wraps IndexedDB (original Blobs + page entries/adjustments); tests use `fake-indexeddb`.
 - Image pipeline in `src/lib/`: `decodeImage` → `autoAdjust` (computes params) → `applyAdjustment` → `encodeImage`; `mergeSpread` and `resizeImage` are also here. Thumbnails/preview must use the same adjustment formula as export.

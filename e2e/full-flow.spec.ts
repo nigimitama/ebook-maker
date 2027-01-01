@@ -31,12 +31,28 @@ test('import, adjust, merge, add metadata, and export a PDF', async ({ page }) =
   await page.getByText('結合を確定').click()
   await expect(page.getByRole('listitem')).toHaveCount(1)
 
-  // 同じ工程で調整も行う: 最初に取り込んだページが自動で選択され、
+  // 並べ替えの工程には調整のスライダーを出さない。
+  await expect(page.getByTestId('brightness-slider')).toHaveCount(0)
+
+  // 明るさ・コントラスト補正: 最初に取り込んだページが自動で選択され、
   // スライダー操作で明るさ/コントラストを調整できる。
+  await page.getByText('明るさ・コントラスト補正へ進む').click()
   await expect(page.getByTestId('brightness-slider')).toBeVisible()
   await page.getByTestId('brightness-slider').fill('20')
+  // サムネイルの拡大表示で補正前と補正後を見比べられる。
+  await page.locator('.page-list__thumb').first().click()
+  await expect(page.getByTestId('before-after')).toBeVisible()
+  await expect(page.getByTestId('thumb-modal-canvas-before')).toBeVisible()
+  await expect(page.getByTestId('thumb-modal-canvas')).toBeVisible()
+  await page.keyboard.press('Escape')
 
-  // 並べ替え・調整 → OCR確認・修正 → タイトルの設定 → 目次の作成 → 詳細&書き出し
+  // 傾き補正 → リサイズ・圧縮 は触らずに進む。
+  await page.getByText('傾き補正へ進む').click()
+  await expect(page.getByTestId('rotation-slider')).toBeVisible()
+  await page.getByText('リサイズ・圧縮へ進む').click()
+  await expect(page.getByTestId('quality-slider')).toBeVisible()
+
+  // リサイズ・圧縮 → OCR確認・修正 → タイトルの設定 → 目次の作成 → 詳細&書き出し
   await page.getByText('OCRへ進む').click()
   await expect(page.getByText('このページをOCR')).toBeVisible()
   await page.getByText('タイトルの設定へ進む').click()

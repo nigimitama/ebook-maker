@@ -3,8 +3,19 @@ import { applyAdjustment } from '../lib/applyAdjustment'
 import { DEFAULT_JPEG_QUALITY, DEFAULT_RESIZE_HEIGHT, DEFAULT_RESIZE_WIDTH } from '../types'
 import type { AdjustmentParams, RawImage, ResizeMode } from '../types'
 
+/**
+ * どの調整項目を出すか。工程ごとに分けて見せる。
+ * - tone: 明るさ・コントラスト
+ * - rotation: 傾き補正
+ * - output: 画質(JPEG品質)・リサイズ
+ * 未指定なら全部を出す。
+ */
+export type AdjustmentSection = 'tone' | 'rotation' | 'output'
+
 interface AdjustmentEditorProps {
   image: RawImage
+  /** 出す調整項目。未指定なら全部。 */
+  section?: AdjustmentSection
   adjustment: AdjustmentParams
   onAdjustmentChange: (params: AdjustmentParams) => void
   onApplyResizeToAllPages: () => void
@@ -36,6 +47,7 @@ function clampRotation(value: number): number {
 
 export function AdjustmentEditor({
   image,
+  section,
   adjustment,
   onAdjustmentChange,
   onApplyResizeToAllPages,
@@ -56,6 +68,9 @@ export function AdjustmentEditor({
   const resizeWidth = adjustment.resizeWidth ?? DEFAULT_RESIZE_WIDTH
   const resizeHeight = adjustment.resizeHeight ?? DEFAULT_RESIZE_HEIGHT
   const quality = adjustment.quality ?? DEFAULT_JPEG_QUALITY
+  const showTone = section === undefined || section === 'tone'
+  const showRotation = section === undefined || section === 'rotation'
+  const showOutput = section === undefined || section === 'output'
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -89,7 +104,7 @@ export function AdjustmentEditor({
           data-testid="adjustment-canvas"
           className="adjustment-editor__canvas"
         />
-        {showGuides && (
+        {showRotation && showGuides && (
           <div className="adjustment-editor__guides" data-testid="rotation-guides" aria-hidden="true" />
         )}
       </div>
@@ -107,214 +122,222 @@ export function AdjustmentEditor({
         </div>
       )}
       <div className="adjustment-editor__controls">
-        <fieldset className="adjustment-editor__tone">
-          <legend>明るさ・コントラスト</legend>
-          <label>
-            明るさ
-            <input
-              type="range"
-              min={-100}
-              max={100}
-              value={adjustment.brightness}
-              data-testid="brightness-slider"
-              onChange={(event) =>
-                onAdjustmentChange({ ...adjustment, brightness: Number(event.target.value) })
-              }
-            />
-            <span data-testid="brightness-value">{adjustment.brightness}</span>
-          </label>
-          <label>
-            コントラスト
-            <input
-              type="range"
-              min={-100}
-              max={100}
-              value={adjustment.contrast}
-              data-testid="contrast-slider"
-              onChange={(event) =>
-                onAdjustmentChange({ ...adjustment, contrast: Number(event.target.value) })
-              }
-            />
-            <span data-testid="contrast-value">{adjustment.contrast}</span>
-          </label>
-          <div className="adjustment-editor__auto">
-            <button type="button" onClick={onApplyToneToAllPages}>
-              他のページにも適用
-            </button>
-            <button type="button" data-testid="auto-adjust-all" onClick={onAutoAdjustAllPages}>
-              全ページを自動補正
-            </button>
-          </div>
-        </fieldset>
-        <fieldset className="adjustment-editor__rotation">
-          <legend>傾き補正</legend>
-          {adjustment.rotationUncertain && (
-            <div className="adjustment-editor__rotation-warning" role="status" data-testid="rotation-uncertain">
-              <span>自動推定の結果が割れました。プレビューで角度を確かめてください。</span>
+        {showTone && (
+          <fieldset className="adjustment-editor__tone">
+            <legend>明るさ・コントラスト</legend>
+            <label>
+              明るさ
+              <input
+                type="range"
+                min={-100}
+                max={100}
+                value={adjustment.brightness}
+                data-testid="brightness-slider"
+                onChange={(event) =>
+                  onAdjustmentChange({ ...adjustment, brightness: Number(event.target.value) })
+                }
+              />
+              <span data-testid="brightness-value">{adjustment.brightness}</span>
+            </label>
+            <label>
+              コントラスト
+              <input
+                type="range"
+                min={-100}
+                max={100}
+                value={adjustment.contrast}
+                data-testid="contrast-slider"
+                onChange={(event) =>
+                  onAdjustmentChange({ ...adjustment, contrast: Number(event.target.value) })
+                }
+              />
+              <span data-testid="contrast-value">{adjustment.contrast}</span>
+            </label>
+            <div className="adjustment-editor__auto">
+              <button type="button" onClick={onApplyToneToAllPages}>
+                他のページにも適用
+              </button>
+              <button type="button" data-testid="auto-adjust-all" onClick={onAutoAdjustAllPages}>
+                全ページを自動補正
+              </button>
+            </div>
+          </fieldset>
+        )}
+        {showRotation && (
+          <fieldset className="adjustment-editor__rotation">
+            <legend>傾き補正</legend>
+            {adjustment.rotationUncertain && (
+              <div className="adjustment-editor__rotation-warning" role="status" data-testid="rotation-uncertain">
+                <span>自動推定の結果が割れました。プレビューで角度を確かめてください。</span>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  data-testid="rotation-confirm"
+                  onClick={() => onAdjustmentChange({ ...adjustment, rotationUncertain: false })}
+                >
+                  この角度でよい
+                </button>
+              </div>
+            )}
+            <label className="adjustment-editor__slider">
+              角度(度)
+              <input
+                type="range"
+                min={-ROTATION_SLIDER_LIMIT}
+                max={ROTATION_SLIDER_LIMIT}
+                step={0.05}
+                value={Math.min(ROTATION_SLIDER_LIMIT, Math.max(-ROTATION_SLIDER_LIMIT, rotation))}
+                aria-label="傾き補正の角度"
+                data-testid="rotation-slider"
+                onChange={(event) => setRotation(Number(event.target.value))}
+              />
+              <input
+                type="number"
+                min={-ROTATION_INPUT_LIMIT}
+                max={ROTATION_INPUT_LIMIT}
+                step={0.05}
+                value={rotation}
+                aria-label="傾き補正の角度(数値)"
+                data-testid="rotation-input"
+                onChange={(event) => setRotation(Number(event.target.value))}
+              />
+            </label>
+            <div className="adjustment-editor__rotation-row">
+              <span className="adjustment-editor__rotation-hint">+ で時計回りに回します</span>
               <button
                 type="button"
                 className="btn-ghost"
-                data-testid="rotation-confirm"
-                onClick={() => onAdjustmentChange({ ...adjustment, rotationUncertain: false })}
+                data-testid="rotation-reset"
+                disabled={rotation === 0}
+                onClick={() => setRotation(0)}
               >
-                この角度でよい
+                0°に戻す
               </button>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showGuides}
+                  data-testid="rotation-guides-toggle"
+                  onChange={(event) => setShowGuides(event.target.checked)}
+                />
+                補助線を表示
+              </label>
             </div>
-          )}
-          <label className="adjustment-editor__slider">
-            角度(度)
-            <input
-              type="range"
-              min={-ROTATION_SLIDER_LIMIT}
-              max={ROTATION_SLIDER_LIMIT}
-              step={0.05}
-              value={Math.min(ROTATION_SLIDER_LIMIT, Math.max(-ROTATION_SLIDER_LIMIT, rotation))}
-              aria-label="傾き補正の角度"
-              data-testid="rotation-slider"
-              onChange={(event) => setRotation(Number(event.target.value))}
-            />
-            <input
-              type="number"
-              min={-ROTATION_INPUT_LIMIT}
-              max={ROTATION_INPUT_LIMIT}
-              step={0.05}
-              value={rotation}
-              aria-label="傾き補正の角度(数値)"
-              data-testid="rotation-input"
-              onChange={(event) => setRotation(Number(event.target.value))}
-            />
-          </label>
-          <div className="adjustment-editor__rotation-row">
-            <span className="adjustment-editor__rotation-hint">+ で時計回りに回します</span>
-            <button
-              type="button"
-              className="btn-ghost"
-              data-testid="rotation-reset"
-              disabled={rotation === 0}
-              onClick={() => setRotation(0)}
-            >
-              0°に戻す
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                checked={showGuides}
-                data-testid="rotation-guides-toggle"
-                onChange={(event) => setShowGuides(event.target.checked)}
-              />
-              補助線を表示
-            </label>
-          </div>
-          {onEstimateSkewAllPages && (
-            <div className="adjustment-editor__rotation-row">
-              <button
-                type="button"
-                data-testid="estimate-skew-all"
-                disabled={skewProgress !== null}
-                onClick={onEstimateSkewAllPages}
-              >
-                {skewProgress
-                  ? `傾きを推定中 ${skewProgress.done}/${skewProgress.total}`
-                  : '全ページの傾きを自動補正'}
+            {onEstimateSkewAllPages && (
+              <div className="adjustment-editor__rotation-row">
+                <button
+                  type="button"
+                  data-testid="estimate-skew-all"
+                  disabled={skewProgress !== null}
+                  onClick={onEstimateSkewAllPages}
+                >
+                  {skewProgress
+                    ? `傾きを推定中 ${skewProgress.done}/${skewProgress.total}`
+                    : '全ページの傾きを自動補正'}
+                </button>
+                {uncertainRotationCount > 0 && (
+                  <>
+                    <span data-testid="uncertain-rotation-count">
+                      要確認のページが {uncertainRotationCount} 枚
+                    </span>
+                    {onSelectNextUncertainPage && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        data-testid="next-uncertain-page"
+                        onClick={onSelectNextUncertainPage}
+                      >
+                        次の要確認ページへ
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </fieldset>
+        )}
+        {showOutput && (
+          <>
+            <fieldset className="adjustment-editor__quality">
+              <legend>画質(JPEG品質)</legend>
+              <label>
+                <input
+                  type="range"
+                  min={1}
+                  max={100}
+                  value={quality}
+                  data-testid="quality-slider"
+                  onChange={(event) =>
+                    onAdjustmentChange({ ...adjustment, quality: Number(event.target.value) })
+                  }
+                />
+                <span data-testid="quality-value">{quality}</span>
+              </label>
+              <button type="button" onClick={onApplyQualityToAllPages}>
+                画質を他のページにも適用
               </button>
-              {uncertainRotationCount > 0 && (
-                <>
-                  <span data-testid="uncertain-rotation-count">
-                    要確認のページが {uncertainRotationCount} 枚
-                  </span>
-                  {onSelectNextUncertainPage && (
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      data-testid="next-uncertain-page"
-                      onClick={onSelectNextUncertainPage}
-                    >
-                      次の要確認ページへ
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </fieldset>
-        <fieldset className="adjustment-editor__quality">
-          <legend>画質(JPEG品質)</legend>
-          <label>
-            <input
-              type="range"
-              min={1}
-              max={100}
-              value={quality}
-              data-testid="quality-slider"
-              onChange={(event) =>
-                onAdjustmentChange({ ...adjustment, quality: Number(event.target.value) })
-              }
-            />
-            <span data-testid="quality-value">{quality}</span>
-          </label>
-          <button type="button" onClick={onApplyQualityToAllPages}>
-            画質を他のページにも適用
-          </button>
-        </fieldset>
+            </fieldset>
 
-        <fieldset className="adjustment-editor__resize">
-          <legend>リサイズ</legend>
-          <label>
-            <input
-              type="radio"
-              name="resize-mode"
-              checked={resizeMode === 'none'}
-              data-testid="resize-mode-none"
-              onChange={() => setResizeMode('none')}
-            />
-            リサイズしない
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="resize-mode"
-              checked={resizeMode === 'width'}
-              data-testid="resize-mode-width"
-              onChange={() => setResizeMode('width')}
-            />
-            横幅を揃える
-            <input
-              type="number"
-              min={1}
-              value={resizeWidth}
-              disabled={resizeMode !== 'width'}
-              data-testid="resize-width-input"
-              onChange={(event) =>
-                onAdjustmentChange({ ...adjustment, resizeWidth: Number(event.target.value) })
-              }
-            />
-            px
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="resize-mode"
-              checked={resizeMode === 'height'}
-              data-testid="resize-mode-height"
-              onChange={() => setResizeMode('height')}
-            />
-            縦幅を揃える
-            <input
-              type="number"
-              min={1}
-              value={resizeHeight}
-              disabled={resizeMode !== 'height'}
-              data-testid="resize-height-input"
-              onChange={(event) =>
-                onAdjustmentChange({ ...adjustment, resizeHeight: Number(event.target.value) })
-              }
-            />
-            px
-          </label>
-          <button type="button" onClick={onApplyResizeToAllPages}>
-            リサイズを他のページにも適用
-          </button>
-        </fieldset>
+            <fieldset className="adjustment-editor__resize">
+              <legend>リサイズ</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="resize-mode"
+                  checked={resizeMode === 'none'}
+                  data-testid="resize-mode-none"
+                  onChange={() => setResizeMode('none')}
+                />
+                リサイズしない
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="resize-mode"
+                  checked={resizeMode === 'width'}
+                  data-testid="resize-mode-width"
+                  onChange={() => setResizeMode('width')}
+                />
+                横幅を揃える
+                <input
+                  type="number"
+                  min={1}
+                  value={resizeWidth}
+                  disabled={resizeMode !== 'width'}
+                  data-testid="resize-width-input"
+                  onChange={(event) =>
+                    onAdjustmentChange({ ...adjustment, resizeWidth: Number(event.target.value) })
+                  }
+                />
+                px
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="resize-mode"
+                  checked={resizeMode === 'height'}
+                  data-testid="resize-mode-height"
+                  onChange={() => setResizeMode('height')}
+                />
+                縦幅を揃える
+                <input
+                  type="number"
+                  min={1}
+                  value={resizeHeight}
+                  disabled={resizeMode !== 'height'}
+                  data-testid="resize-height-input"
+                  onChange={(event) =>
+                    onAdjustmentChange({ ...adjustment, resizeHeight: Number(event.target.value) })
+                  }
+                />
+                px
+              </label>
+              <button type="button" onClick={onApplyResizeToAllPages}>
+                リサイズを他のページにも適用
+              </button>
+            </fieldset>
+          </>
+        )}
       </div>
     </div>
   )

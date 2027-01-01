@@ -94,15 +94,19 @@ describe('installAutomationApi', () => {
   })
 
   // 外部エージェントは describe() だけを見て操作するので、工程番号がずれたままだと
-  // 書き出し工程に行けない。OCR工程を含む0〜5を説明に載せる。
-  it('documents the OCR step in goToStep and the OCR operations', () => {
+  // 書き出し工程に行けない。補正の3工程とOCR工程を含む0〜8を説明に載せる。
+  it('documents every step in goToStep and the OCR operations', () => {
     installAutomationApi(fakeApi())
 
     const methods = window.EbookMaker!.describe().methods
-    expect(methods.goToStep).toContain('2:OCR確認・修正')
-    expect(methods.goToStep).toContain('3:タイトルの設定')
-    expect(methods.goToStep).toContain('4:目次の作成')
-    expect(methods.goToStep).toContain('5:詳細＆書き出し')
+    expect(methods.goToStep).toContain('1:並べ替え')
+    expect(methods.goToStep).toContain('2:明るさ・コントラスト補正')
+    expect(methods.goToStep).toContain('3:傾き補正')
+    expect(methods.goToStep).toContain('4:リサイズ・圧縮')
+    expect(methods.goToStep).toContain('5:OCR確認・修正')
+    expect(methods.goToStep).toContain('6:タイトルの設定')
+    expect(methods.goToStep).toContain('7:目次の作成')
+    expect(methods.goToStep).toContain('8:詳細＆書き出し')
     for (const name of ['runOcr', 'runOcrAll', 'getOcr', 'setOcrLineText'] as const) {
       expect(methods[name]).toBeTruthy()
     }

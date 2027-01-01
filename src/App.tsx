@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useBook } from './hooks/useBook'
+import { BULK_ADJUST_LABELS, useBook } from './hooks/useBook'
 import { useOcr } from './hooks/useOcr'
 import { ImportPanel } from './components/ImportPanel'
 import { PageList } from './components/PageList'
 import { AdjustmentEditor } from './components/AdjustmentEditor'
+import type { AdjustmentSection } from './components/AdjustmentEditor'
 import { OcrReview } from './components/OcrReview'
 import { useChapters } from './hooks/useChapters'
 import { ChaptersStep } from './components/ChaptersStep'
@@ -13,20 +14,69 @@ import { detectTocPages } from './lib/toc/detectTocPages'
 import { defaultBodyStartIndex, parseToc } from './lib/toc/parseToc'
 import { ExportPanel } from './components/ExportPanel'
 import { DEFAULT_ADJUSTMENT, EMPTY_TITLE_SELECTION, EMPTY_TOC_SELECTION } from './types'
-import type { TitleSelection, TocSelection } from './types'
+import type { AdjustmentParams, TitleSelection, TocSelection } from './types'
 import { installAutomationApi, toAutomationPageSummary } from './lib/automationApi'
 
-const STEPS = ['読み込み', '並べ替え・調整', 'OCR確認・修正', 'タイトルの設定', '目次の作成', '詳細＆書き出し'] as const
+const STEPS = [
+  '読み込み',
+  '並べ替え',
+  '明るさ・コントラスト補正',
+  '傾き補正',
+  'リサイズ・圧縮',
+  'OCR確認・修正',
+  'タイトルの設定',
+  '目次の作成',
+  '詳細＆書き出し',
+] as const
+
+// 工程の番号。STEPS の並びと一致させる。
+const STEP_IMPORT = 0
+const STEP_ARRANGE = 1
+const STEP_TONE = 2
+const STEP_ROTATION = 3
+const STEP_OUTPUT = 4
+const STEP_OCR = 5
+const STEP_TITLE = 6
+const STEP_TOC = 7
 const EXPORT_STEP = STEPS.length - 1
 
 // 本文の見出しの下に出す、その工程で何をするかの一言。
 const STEP_DESCRIPTIONS: Record<number, string> = {
-  0: 'スキャンした画像を追加します。画像はこの端末のブラウザ内だけで処理され、外部には送信されません。',
-  1: 'ページの順番を整え、明るさ・コントラストや画質を調整します。見開きページはここで1枚に結合できます。',
-  2: '文字認識(OCR)を実行し、読み取り結果を確認・修正します。結果はタイトル・目次の入力やテキスト保存に使えます。',
-  3: '本のタイトルと著者を入力します。表紙をOCRすると、読み取った文字から選んで入力できます。',
-  4: '目次ページのOCR結果から章立てを作ります。書き出し時にPDFのしおり・EPUBの目次になります。',
-  5: '形式を選んで、PDFまたはEPUBとして書き出します。',
+  [STEP_IMPORT]: 'スキャンした画像を追加します。画像はこの端末のブラウザ内だけで処理され、外部には送信されません。',
+  [STEP_ARRANGE]: 'ページの順番を整え、不要なページを削除します。見開きページはここで1枚に結合できます。',
+  [STEP_TONE]:
+    'ページの明るさ・コントラストを調整します。サムネイルをクリックすると、補正前と補正後を並べて見比べられます。',
+  [STEP_ROTATION]:
+    'スキャンしたときの小さな傾きを直します。サムネイルをクリックすると、補正前と補正後を並べて見比べられます。',
+  [STEP_OUTPUT]: '書き出す画像の大きさ(リサイズ)と画質(JPEG品質)を決めます。小さくするほどファイルが軽くなります。',
+  [STEP_OCR]: '文字認識(OCR)を実行し、読み取り結果を確認・修正します。結果はタイトル・目次の入力やテキスト保存に使えます。',
+  [STEP_TITLE]: '本のタイトルと著者を入力します。表紙をOCRすると、読み取った文字から選んで入力できます。',
+  [STEP_TOC]: '目次ページのOCR結果から章立てを作ります。書き出し時にPDFのしおり・EPUBの目次になります。',
+  [EXPORT_STEP]: '形式を選んで、PDFまたはEPUBとして書き出します。',
+}
+
+// 補正の各工程で出す調整項目。
+const ADJUST_SECTION_BY_STEP: Record<number, AdjustmentSection> = {
+  [STEP_TONE]: 'tone',
+  [STEP_ROTATION]: 'rotation',
+  [STEP_OUTPUT]: 'output',
+}
+
+// 拡大表示の「補正前」は、その工程の調整だけを外したもの。ほかの工程の調整は
+// 両方に入るので、その工程で何が変わったかだけを見比べられる。
+// リサイズ・圧縮は画素の見た目がほぼ変わらない(画質はJPEG化の時にしか効かない)ので比べない。
+const COMPARE_BEFORE_BY_STEP: Record<number, (adjustment: AdjustmentParams) => AdjustmentParams> = {
+  [STEP_TONE]: (adjustment) => ({ ...adjustment, brightness: 0, contrast: 0 }),
+  [STEP_ROTATION]: (adjustment) => ({ ...adjustment, rotation: 0 }),
+}
+
+// 取り消せる一括調整を、それを行った工程でだけ見せる。
+const BULK_ADJUST_SECTION: Record<string, AdjustmentSection> = {
+  [BULK_ADJUST_LABELS.tone]: 'tone',
+  [BULK_ADJUST_LABELS.autoTone]: 'tone',
+  [BULK_ADJUST_LABELS.skew]: 'rotation',
+  [BULK_ADJUST_LABELS.resize]: 'output',
+  [BULK_ADJUST_LABELS.quality]: 'output',
 }
 
 export function App() {
@@ -37,7 +87,7 @@ export function App() {
   // 実際に開いた工程。スキップで飛び越えた工程は、選べても「済」には見せない。
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
   // 書き出し工程の「戻る」の行き先。スキップで来たなら、飛ばした工程ではなく来た工程へ戻す。
-  const [exportBackStep, setExportBackStep] = useState(4)
+  const [exportBackStep, setExportBackStep] = useState(STEP_TOC)
   // ページが削除・結合・取り消しされたら保存済みのOCR結果を読み直させる。
   // 配列そのものを渡すと毎描画で別参照になるため、IDの並びで memo する。
   const pageIds = useMemo(() => book.pages.map((p) => p.id), [book.pages])
@@ -57,6 +107,8 @@ export function App() {
   )
 
   const error = book.error ?? chapters.error
+  // 補正の工程(明るさ・コントラスト/傾き/リサイズ・圧縮)なら、その工程で出す調整項目。
+  const adjustSection: AdjustmentSection | undefined = ADJUST_SECTION_BY_STEP[step]
 
   function goTo(next: number) {
     if (next === EXPORT_STEP && step !== EXPORT_STEP) setExportBackStep(step)
@@ -65,10 +117,10 @@ export function App() {
     setVisited((current) => (current.has(next) ? current : new Set(current).add(next)))
   }
 
-  // 「並べ替え・調整」「OCR確認・修正」工程に入ったとき、まだ何も選ばれていなければ
-  // 1ページ目を選ぶ。どちらの画面も選択中ページの画素(selectedImage)を描画する。
+  // 並べ替え〜OCR確認・修正の工程に入ったとき、まだ何も選ばれていなければ
+  // 1ページ目を選ぶ。補正とOCRの画面は選択中ページの画素(selectedImage)を描画する。
   useEffect(() => {
-    if (step !== 1 && step !== 2) return
+    if (step < STEP_ARRANGE || step > STEP_OCR) return
     if (selectedPage) return
     const first = book.pages[0]
     if (first) void book.selectPage(first.id)
@@ -213,66 +265,66 @@ export function App() {
             })}
           </div>
           <div className="rail__nav">
-            {step === 0 && (
+            {step === STEP_IMPORT && (
               <button
                 type="button"
                 className="btn btn-primary"
                 disabled={book.pages.length === 0}
-                onClick={() => goTo(1)}
+                onClick={() => goTo(STEP_ARRANGE)}
               >
                 次へ
               </button>
             )}
-            {step === 1 && (
+            {step >= STEP_ARRANGE && step <= STEP_OUTPUT && (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => goTo(2)}>
-                  OCRへ進む
+                <button type="button" className="btn btn-primary" onClick={() => goTo(step + 1)}>
+                  {step === STEP_OUTPUT ? 'OCRへ進む' : `${STEPS[step + 1]}へ進む`}
                 </button>
-                {/* OCRは任意工程。使わない人がここで詰まらないよう、書き出しへ直行できる。 */}
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(5)}>
+                {/* 補正とOCRは任意工程。使わない人がここで詰まらないよう、書き出しへ直行できる。 */}
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(EXPORT_STEP)}>
                   OCRをスキップして書き出しへ
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(0)}>
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(step - 1)}>
                   戻る
                 </button>
               </>
             )}
-            {step === 2 && (
+            {step === STEP_OCR && (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => goTo(3)}>
+                <button type="button" className="btn btn-primary" onClick={() => goTo(STEP_TITLE)}>
                   タイトルの設定へ進む
                 </button>
                 {/* タイトル・目次の設定も任意工程(タイトルは書き出し工程でも入力できる)。
                     既存の章立ては消さずに書き出しへ進む。 */}
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(5)}>
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(EXPORT_STEP)}>
                   タイトル・目次の設定をスキップして書き出しへ
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(1)}>
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(STEP_OUTPUT)}>
                   戻る
                 </button>
               </>
             )}
-            {step === 3 && (
+            {step === STEP_TITLE && (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => goTo(4)}>
+                <button type="button" className="btn btn-primary" onClick={() => goTo(STEP_TOC)}>
                   目次の作成へ進む
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(2)}>
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(STEP_OCR)}>
                   戻る
                 </button>
               </>
             )}
-            {step === 4 && (
+            {step === STEP_TOC && (
               <>
-                <button type="button" className="btn btn-primary" onClick={() => goTo(5)}>
+                <button type="button" className="btn btn-primary" onClick={() => goTo(EXPORT_STEP)}>
                   詳細情報へ進む
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => goTo(3)}>
+                <button type="button" className="btn btn-ghost" onClick={() => goTo(STEP_TITLE)}>
                   戻る
                 </button>
               </>
             )}
-            {step === 5 && (
+            {step === EXPORT_STEP && (
               <button type="button" className="btn btn-ghost" onClick={() => goTo(exportBackStep)}>
                 {STEPS[exportBackStep]}へ戻る
               </button>
@@ -288,7 +340,7 @@ export function App() {
             <h2 className="step-header__title">{STEPS[step]}</h2>
             <p className="step-header__desc">{STEP_DESCRIPTIONS[step]}</p>
           </header>
-          {step === 0 && (
+          {step === STEP_IMPORT && (
             <>
               <ImportPanel
                 onImport={book.importFiles}
@@ -301,52 +353,73 @@ export function App() {
             </>
           )}
 
-          {step === 1 && (
-            <>
-              <div className="page-adjust-layout">
-                <div className="page-adjust-layout__list">
-                  <PageList
-                    pages={book.pages}
-                    thumbnails={book.thumbnails}
-                    selectedPageId={book.selectedPageId}
-                    selectedImage={book.selectedImage}
-                    onSelect={book.selectPage}
-                    onReorder={book.reorderPages}
-                    onDelete={book.deletePage}
-                    onConfirmMerge={book.confirmMerge}
-                  />
-                </div>
-                <div className="page-adjust-layout__preview">
-                  {selectedPage &&
-                    (book.selectedImage ? (
-                      <AdjustmentEditor
-                        image={book.selectedImage}
-                        adjustment={selectedPage.adjustment ?? DEFAULT_ADJUSTMENT}
-                        onAdjustmentChange={(params) => book.updateAdjustment(selectedPage.id, params)}
-                        onApplyResizeToAllPages={() => book.applyResizeToAllPages(selectedPage.id)}
-                        onApplyQualityToAllPages={() => book.applyQualityToAllPages(selectedPage.id)}
-                        onApplyToneToAllPages={() => book.applyToneToAllPages(selectedPage.id)}
-                        onAutoAdjustAllPages={() => book.autoAdjustAllPages()}
-                        lastBulkAdjust={book.lastBulkAdjust}
-                        onUndoBulkAdjust={() => void book.undoBulkAdjust()}
-                        onEstimateSkewAllPages={() => void book.estimateSkewAllPages()}
-                        skewProgress={book.skewProgress}
-                        uncertainRotationCount={uncertainRotationPageIds.length}
-                        onSelectNextUncertainPage={selectNextUncertainPage}
-                      />
-                    ) : (
-                      // 画素の準備が整うまでの繋ぎ。ここでエディタごと消すと、ページを
-                      // 切り替えるたびにパネルが一瞬消えて壊れて見える。
-                      <div className="panel" data-testid="preview-loading">
-                        プレビューを準備中...
-                      </div>
-                    ))}
-                </div>
+          {step === STEP_ARRANGE && (
+            <div className="page-adjust-layout">
+              <div className="page-adjust-layout__list">
+                <PageList
+                  pages={book.pages}
+                  thumbnails={book.thumbnails}
+                  selectedPageId={book.selectedPageId}
+                  selectedImage={book.selectedImage}
+                  onSelect={book.selectPage}
+                  onReorder={book.reorderPages}
+                  onDelete={book.deletePage}
+                  onConfirmMerge={book.confirmMerge}
+                />
               </div>
-            </>
+            </div>
           )}
 
-          {step === 2 && (
+          {adjustSection && (
+            <div className="page-adjust-layout">
+              <div className="page-adjust-layout__list">
+                <PageList
+                  // 工程ごとに一覧を作り直し、開いていた拡大表示を持ち越さない。
+                  key={adjustSection}
+                  mode="select"
+                  pages={book.pages}
+                  thumbnails={book.thumbnails}
+                  selectedPageId={book.selectedPageId}
+                  selectedImage={book.selectedImage}
+                  onSelect={book.selectPage}
+                  compareBefore={COMPARE_BEFORE_BY_STEP[step]}
+                />
+              </div>
+              <div className="page-adjust-layout__preview">
+                {selectedPage &&
+                  (book.selectedImage ? (
+                    <AdjustmentEditor
+                      image={book.selectedImage}
+                      section={adjustSection}
+                      adjustment={selectedPage.adjustment ?? DEFAULT_ADJUSTMENT}
+                      onAdjustmentChange={(params) => book.updateAdjustment(selectedPage.id, params)}
+                      onApplyResizeToAllPages={() => book.applyResizeToAllPages(selectedPage.id)}
+                      onApplyQualityToAllPages={() => book.applyQualityToAllPages(selectedPage.id)}
+                      onApplyToneToAllPages={() => book.applyToneToAllPages(selectedPage.id)}
+                      onAutoAdjustAllPages={() => book.autoAdjustAllPages()}
+                      lastBulkAdjust={
+                        book.lastBulkAdjust && BULK_ADJUST_SECTION[book.lastBulkAdjust] === adjustSection
+                          ? book.lastBulkAdjust
+                          : null
+                      }
+                      onUndoBulkAdjust={() => void book.undoBulkAdjust()}
+                      onEstimateSkewAllPages={() => void book.estimateSkewAllPages()}
+                      skewProgress={book.skewProgress}
+                      uncertainRotationCount={uncertainRotationPageIds.length}
+                      onSelectNextUncertainPage={selectNextUncertainPage}
+                    />
+                  ) : (
+                    // 画素の準備が整うまでの繋ぎ。ここでエディタごと消すと、ページを
+                    // 切り替えるたびにパネルが一瞬消えて壊れて見える。
+                    <div className="panel" data-testid="preview-loading">
+                      プレビューを準備中...
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {step === STEP_OCR && (
             <OcrReview
               pages={book.pages}
               thumbnails={book.thumbnails}
@@ -358,7 +431,7 @@ export function App() {
             />
           )}
 
-          {step === 3 && (
+          {step === STEP_TITLE && (
             <TitleStep
               coverPage={book.pages[0]}
               thumbnail={book.pages[0] ? book.thumbnails[book.pages[0].id] : undefined}
@@ -376,7 +449,7 @@ export function App() {
             />
           )}
 
-          {step === 4 && (
+          {step === STEP_TOC && (
             <ChaptersStep
               pages={book.pages}
               thumbnails={book.thumbnails}
@@ -394,7 +467,7 @@ export function App() {
             />
           )}
 
-          {step === 5 && (
+          {step === EXPORT_STEP && (
             <>
               <MetadataForm metadata={book.metadata} onChange={book.setMetadata} />
               <ExportPanel

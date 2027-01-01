@@ -313,4 +313,49 @@ describe('AdjustmentEditor', () => {
       expect(onSelectNextUncertainPage).toHaveBeenCalled()
     })
   })
+
+  // 工程ごとに、その工程の調整項目だけを出す。
+  describe('section', () => {
+    function renderSection(section: 'tone' | 'rotation' | 'output') {
+      render(
+        <AdjustmentEditor
+          image={image()}
+          section={section}
+          adjustment={{ brightness: 0, contrast: 0, rotation: 1 }}
+          onAdjustmentChange={vi.fn()}
+          onApplyResizeToAllPages={vi.fn()}
+          onApplyQualityToAllPages={vi.fn()}
+          onApplyToneToAllPages={vi.fn()}
+          onAutoAdjustAllPages={vi.fn()}
+          onEstimateSkewAllPages={vi.fn()}
+        />,
+      )
+    }
+
+    it('shows only brightness and contrast for tone', () => {
+      renderSection('tone')
+      expect(screen.getByTestId('brightness-slider')).toBeInTheDocument()
+      expect(screen.getByTestId('auto-adjust-all')).toBeInTheDocument()
+      expect(screen.queryByTestId('rotation-slider')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('resize-mode-none')).not.toBeInTheDocument()
+    })
+
+    it('shows only the rotation controls for rotation', () => {
+      renderSection('rotation')
+      expect(screen.getByTestId('rotation-slider')).toBeInTheDocument()
+      expect(screen.getByTestId('estimate-skew-all')).toBeInTheDocument()
+      expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('quality-slider')).not.toBeInTheDocument()
+    })
+
+    it('shows quality and resize for output', () => {
+      renderSection('output')
+      expect(screen.getByTestId('quality-slider')).toBeInTheDocument()
+      expect(screen.getByTestId('resize-mode-none')).toBeInTheDocument()
+      expect(screen.queryByTestId('brightness-slider')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('rotation-slider')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('rotation-guides-toggle')).not.toBeInTheDocument()
+    })
+  })
 })

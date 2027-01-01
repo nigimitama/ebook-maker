@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { DEFAULT_JPEG_QUALITY } from '../types'
 import type { AdjustmentParams, PageEntry, RawImage } from '../types'
-import { AdjustedPreview, ZoomModal } from './ZoomModal'
+import { AdjustedPreview, BeforeAfterPreview, ZoomModal } from './ZoomModal'
 
 // サムネイルは無加工の原本(thumbBlobId)なので、一覧でも調整の効果が一目で
 // わかるようフィルタで表示する。applyAdjustmentと同じ式
@@ -57,10 +57,22 @@ interface PageListProps {
   // 拡大表示(調整反映プレビュー)用。選択中ページの画素がまだ届いていなければ null。
   selectedImage: RawImage | null
   onSelect: (id: string) => void
-  onReorder: (orderedIds: string[]) => void
-  onDelete: (id: string) => void
-  onConfirmMerge: (firstId: string, secondId: string) => void
+  /**
+   * arrange: 並べ替え・削除・見開き結合ができる(並べ替え工程)。
+   * select: ページを選んで拡大表示するだけ(補正の各工程)。並べ替えなどの操作は出さない。
+   */
+  mode?: PageListMode
+  onReorder?: (orderedIds: string[]) => void
+  onDelete?: (id: string) => void
+  onConfirmMerge?: (firstId: string, secondId: string) => void
+  /**
+   * 拡大表示で補正前と補正後を並べるとき、「補正前」として見せる調整を返す。
+   * 未指定なら補正後だけを見せる。
+   */
+  compareBefore?: (adjustment: AdjustmentParams) => AdjustmentParams
 }
+
+export type PageListMode = 'arrange' | 'select'
 
 // 削除ボタンを押してから実際にストアへ反映するまでの猶予。この間は
 // 「元に戻す」で取り消せる。
@@ -109,10 +121,13 @@ export function PageList({
   selectedPageId,
   selectedImage,
   onSelect,
+  mode = 'arrange',
   onReorder,
   onDelete,
   onConfirmMerge,
+  compareBefore,
 }: PageListProps) {
+  const canArrange = mode === 'arrange'
   const draggedId = useRef<string | null>(null)
   const [sortMode, setSortMode] = useState<SortMode>('name-asc')
   const didInitialSort = useRef(false)
@@ -134,7 +149,7 @@ export function PageList({
     return () => {
       for (const [id, timer] of timers) {
         clearTimeout(timer)
-        onDeleteRef.current(id)
+        onDeleteRef.current?.(id)
       }
       timers.clear()
     }
@@ -143,6 +158,8 @@ export function PageList({
   // ページ一覧を開いた最初の時点で、ファイル名昇順になっていなければ
   // 一度だけ並べ替えて確定する。デフォルトの並び順として仕様が求めるため。
   useEffect(() => {
+    // 選ぶだけの一覧(補正の各工程)では並び順を変えない。
+    if (!canArrange || !onReorder) return
     if (didInitialSort.current || pages.length === 0) return
     didInitialSort.current = true
     const nameAsc = sortIdsByName(pages, 'asc')
@@ -152,11 +169,11 @@ export function PageList({
     )) {
       onReorder(nameAsc)
     }
-  }, [pages, onReorder])
+  }, [pages, onReorder, canArrange])
 
   function sortByName(direction: 'asc' | 'desc') {
     setSortMode(direction === 'asc' ? 'name-asc' : 'name-desc')
-    onReorder(sortIdsByName(pages, direction))
+    onReorder?.(sortIdsByName(pages, direction))
   }
 
   function handleDrop(targetId: string) {
@@ -171,7 +188,7 @@ export function PageList({
     const insertAt = sourceIndex < targetIndex ? targetIndexInFiltered + 1 : targetIndexInFiltered
     withoutSource.splice(insertAt, 0, sourceId)
     setSortMode('custom')
-    onReorder(withoutSource)
+    onReorder?.(withoutSource)
   }
 
   function toggleMergeSelection(id: string) {
@@ -188,7 +205,7 @@ export function PageList({
 
   function confirmMerge() {
     const [first, second] = mergeSelection
-    onConfirmMerge(first, second)
+    onConfirmMerge?.(first, second)
     cancelMerge()
   }
 
@@ -197,7 +214,7 @@ export function PageList({
     const timer = setTimeout(() => {
       deleteTimers.current.delete(id)
       setPendingDeleteIds((current) => current.filter((x) => x !== id))
-      onDelete(id)
+      onDelete?.(id)
     }, DELETE_UNDO_MS)
     deleteTimers.current.set(id, timer)
   }
@@ -213,32 +230,34 @@ export function PageList({
 
   return (
     <div className="panel">
-      <div className="page-list__sort" data-testid="sort-controls">
-        <span className="page-list__sort-label" data-testid="sort-status">
-          並び順:{' '}
-          {sortMode === 'name-asc'
-            ? 'ファイル名(昇順)'
-            : sortMode === 'name-desc'
-              ? 'ファイル名(降順)'
-              : '手動'}
-        </span>
-        <button
-          type="button"
-          className={sortMode === 'name-asc' ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
-          onClick={() => sortByName('asc')}
-        >
-          ファイル名昇順
-        </button>
-        <button
-          type="button"
-          className={sortMode === 'name-desc' ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
-          onClick={() => sortByName('desc')}
-        >
-          ファイル名降順
-        </button>
-      </div>
+      {canArrange && (
+        <div className="page-list__sort" data-testid="sort-controls">
+          <span className="page-list__sort-label" data-testid="sort-status">
+            並び順:{' '}
+            {sortMode === 'name-asc'
+              ? 'ファイル名(昇順)'
+              : sortMode === 'name-desc'
+                ? 'ファイル名(降順)'
+                : '手動'}
+          </span>
+          <button
+            type="button"
+            className={sortMode === 'name-asc' ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
+            onClick={() => sortByName('asc')}
+          >
+            ファイル名昇順
+          </button>
+          <button
+            type="button"
+            className={sortMode === 'name-desc' ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
+            onClick={() => sortByName('desc')}
+          >
+            ファイル名降順
+          </button>
+        </div>
+      )}
 
-      {mergeSelection.length === 2 && (
+      {canArrange && mergeSelection.length === 2 && (
         <div data-testid="merge-preview" className="merge-preview">
           <img src={thumbnails[mergeSelection[0]]} alt="left page" />
           <img src={thumbnails[mergeSelection[1]]} alt="right page" />
@@ -260,7 +279,7 @@ export function PageList({
             <li
               key={page.id}
               data-testid={`page-item-${page.id}`}
-              draggable={!isPendingDelete}
+              draggable={canArrange && !isPendingDelete}
               className={
                 page.id === selectedPageId
                   ? 'page-row page-row--selected'
@@ -268,11 +287,15 @@ export function PageList({
                     ? 'page-row page-row--pending-delete'
                     : 'page-row'
               }
-              onDragStart={() => {
-                draggedId.current = page.id
-              }}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => handleDrop(page.id)}
+              onDragStart={
+                canArrange
+                  ? () => {
+                      draggedId.current = page.id
+                    }
+                  : undefined
+              }
+              onDragOver={canArrange ? (event) => event.preventDefault() : undefined}
+              onDrop={canArrange ? () => handleDrop(page.id) : undefined}
               onClick={() => {
                 if (!isPendingDelete) onSelect(page.id)
               }}
@@ -341,23 +364,25 @@ export function PageList({
                       </span>
                     </span>
                   </span>
-                  <div className="page-row__actions">
-                    <button
-                      type="button"
-                      className={mergeRank >= 0 ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
-                      onClick={() => toggleMergeSelection(page.id)}
-                    >
-                      {mergeRank >= 0 ? `見開き結合(${mergeRank + 1}/2)` : '見開き結合'}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid={`delete-${page.id}`}
-                      className="btn-ghost"
-                      onClick={() => requestDelete(page.id)}
-                    >
-                      削除
-                    </button>
-                  </div>
+                  {canArrange && (
+                    <div className="page-row__actions">
+                      <button
+                        type="button"
+                        className={mergeRank >= 0 ? 'btn-ghost page-row__merge--active' : 'btn-ghost'}
+                        onClick={() => toggleMergeSelection(page.id)}
+                      >
+                        {mergeRank >= 0 ? `見開き結合(${mergeRank + 1}/2)` : '見開き結合'}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`delete-${page.id}`}
+                        className="btn-ghost"
+                        onClick={() => requestDelete(page.id)}
+                      >
+                        削除
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
             </li>
@@ -369,9 +394,18 @@ export function PageList({
         <ZoomModal
           label={previewPage.fileName ?? `page ${previewPage.order + 1}`}
           onClose={() => setPreviewPageId(null)}
+          wide={compareBefore !== undefined}
         >
           {previewPage.id === selectedPageId && selectedImage ? (
-            <AdjustedPreview image={selectedImage} adjustment={previewPage.adjustment} />
+            compareBefore ? (
+              <BeforeAfterPreview
+                image={selectedImage}
+                before={compareBefore(previewPage.adjustment)}
+                after={previewPage.adjustment}
+              />
+            ) : (
+              <AdjustedPreview image={selectedImage} adjustment={previewPage.adjustment} />
+            )
           ) : (
             <div className="thumb-modal__loading">loading...</div>
           )}
