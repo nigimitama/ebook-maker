@@ -4,6 +4,7 @@ import { guessTitle, joinSelectedLines, lineFontSize, sortByFontSizeDesc } from 
 import type { BookMetadata, PageEntry, RawImage, TitleSelection } from '../types'
 import { MetadataForm } from './MetadataForm'
 import { AdjustedPreview, ZoomModal } from './ZoomModal'
+import { ZoomThumbButton } from './ZoomThumbButton'
 
 type Field = 'title' | 'author'
 const FIELD_LABEL: Record<Field, string> = { title: 'タイトル', author: '著者' }
@@ -122,14 +123,13 @@ export function TitleStep({
         <p className="title-step__cover-caption">入力画像の1枚目を表紙と仮定しています</p>
         <div className="title-step__cover">
           {thumbnail && (
-            <button
-              type="button"
+            <ZoomThumbButton
               className="chapters-step__thumb-btn"
-              aria-label="表紙を拡大表示"
+              ariaLabel="表紙を拡大表示"
               onClick={() => setZoomOpen(true)}
             >
               <img src={thumbnail} alt="" />
-            </button>
+            </ZoomThumbButton>
           )}
           <button type="button" className="btn btn-ghost" disabled={ocrRunning} onClick={onRunOcr}>
             {ocrResult ? '表紙を再OCR' : '表紙をOCR'}

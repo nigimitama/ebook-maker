@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { PageList } from './PageList'
 import type { AdjustmentParams, PageEntry } from '../types'
 
@@ -260,7 +260,11 @@ describe('PageList', () => {
           compareBefore={compareBefore}
         />,
       )
-      fireEvent.click(screen.getByAltText('page 1'))
+      // サムネイルが拡大表示できることを虫眼鏡とツールチップで示す。
+      const thumbButton = screen.getByRole('button', { name: 'scan-01.pngを拡大表示' })
+      expect(thumbButton).toHaveAttribute('title', 'クリックで拡大')
+      expect(within(thumbButton).getByTestId('zoom-thumb-hint')).toBeInTheDocument()
+      fireEvent.click(thumbButton)
       expect(screen.getByTestId('before-after')).toBeInTheDocument()
       expect(screen.getByText('補正前')).toBeInTheDocument()
       expect(screen.getByText('補正後')).toBeInTheDocument()

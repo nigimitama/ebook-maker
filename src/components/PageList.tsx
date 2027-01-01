@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { DEFAULT_JPEG_QUALITY } from '../types'
 import type { AdjustmentParams, PageEntry, RawImage } from '../types'
 import { AdjustedPreview, BeforeAfterPreview, ZoomModal } from './ZoomModal'
+import { ZoomThumbButton } from './ZoomThumbButton'
 import { pageDisplayName, pageSortState, sortIdsByName } from '../lib/pageOrder'
 
 // サムネイルは無加工の原本(thumbBlobId)なので、一覧でも調整の効果が一目で
@@ -256,14 +257,13 @@ export function PageList({
                 </>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <ZoomThumbButton
                     className="page-row__thumb-btn"
                     onClick={() => {
                       onSelect(page.id)
                       setPreviewPageId(page.id)
                     }}
-                    aria-label={`${displayName}を拡大表示`}
+                    ariaLabel={`${displayName}を拡大表示`}
                   >
                     <img
                       src={thumbnails[page.id]}
@@ -271,7 +271,7 @@ export function PageList({
                       className="page-list__thumb"
                       style={adjustmentPreviewStyle(page.adjustment)}
                     />
-                  </button>
+                  </ZoomThumbButton>
                   <span className="page-row__name-block">
                     <span className="page-row__name" title={displayName}>
                       {displayName}
