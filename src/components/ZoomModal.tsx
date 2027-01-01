@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { applyAdjustment } from '../lib/applyAdjustment'
 import type { AdjustmentParams, RawImage } from '../types'
+import { GuideOverlay } from './GuideOverlay'
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 10
 
 // ホイール/ボタンで拡大縮小、ドラッグで移動、ダブルクリックでリセットできる表示枠。
-export function ZoomPane({ children }: { children: ReactNode }) {
+// extraControls は拡大縮小ボタンの並びの末尾に足す操作(補助線の切り替えなど)。
+export function ZoomPane({ children, extraControls }: { children: ReactNode; extraControls?: ReactNode }) {
   const paneRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ scale: 1, x: 0, y: 0 })
   const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
@@ -81,6 +83,7 @@ export function ZoomPane({ children }: { children: ReactNode }) {
         <button type="button" className="btn-ghost" onClick={reset}>
           リセット
         </button>
+        {extraControls}
       </div>
     </>
   )
@@ -91,11 +94,18 @@ export interface AdjustedPreviewProps {
   adjustment: AdjustmentParams
   /** canvas の data-testid。補正前後を並べるときに区別するため。 */
   testId?: string
+  /** 補助線を重ねる。指定したときは canvas を補助線用の枠で包む。 */
+  showGuides?: boolean
 }
 
 // 拡大表示は原本の画素に実際の調整(明るさ・コントラスト・リサイズ)を
 // 適用した結果を見せる。書き出し結果に一番近いプレビューにするため。
-export function AdjustedPreview({ image, adjustment, testId = 'thumb-modal-canvas' }: AdjustedPreviewProps) {
+export function AdjustedPreview({
+  image,
+  adjustment,
+  testId = 'thumb-modal-canvas',
+  showGuides,
+}: AdjustedPreviewProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState(false)
 
@@ -116,15 +126,27 @@ export function AdjustedPreview({ image, adjustment, testId = 'thumb-modal-canva
     return () => clearTimeout(timer)
   }, [image, adjustment])
 
+  const canvas = (
+    <canvas
+      ref={canvasRef}
+      data-testid={testId}
+      className="thumb-modal__canvas"
+      style={ready ? undefined : { display: 'none' }}
+    />
+  )
+
   return (
     <>
       {!ready && <div className="thumb-modal__loading">loading...</div>}
-      <canvas
-        ref={canvasRef}
-        data-testid={testId}
-        className="thumb-modal__canvas"
-        style={ready ? undefined : { display: 'none' }}
-      />
+      {showGuides === undefined ? (
+        canvas
+      ) : (
+        <div className="guide-wrap">
+          {canvas}
+          {/* 描画前は canvas を隠すので枠の大きさが 0 になり、補助線も見えない */}
+          {showGuides && <GuideOverlay testId={`${testId}-guides`} />}
+        </div>
+      )}
     </>
   )
 }
@@ -135,20 +157,27 @@ export interface BeforeAfterPreviewProps {
   before: AdjustmentParams
   /** 補正後として見せる調整(いまの調整)。 */
   after: AdjustmentParams
+  /** 補正前・補正後の両方に補助線を重ねる。未指定なら補助線の枠を作らない。 */
+  showGuides?: boolean
 }
 
 // 補正前と補正後を左右に並べて見せる。同じ ZoomPane の中に置くので、
 // 拡大・移動が左右そろって動き、同じ箇所を見比べられる。
-export function BeforeAfterPreview({ image, before, after }: BeforeAfterPreviewProps) {
+export function BeforeAfterPreview({ image, before, after, showGuides }: BeforeAfterPreviewProps) {
   return (
     <div className="before-after" data-testid="before-after">
       <figure className="before-after__item">
         <figcaption className="before-after__label">補正前</figcaption>
-        <AdjustedPreview image={image} adjustment={before} testId="thumb-modal-canvas-before" />
+        <AdjustedPreview
+          image={image}
+          adjustment={before}
+          testId="thumb-modal-canvas-before"
+          showGuides={showGuides}
+        />
       </figure>
       <figure className="before-after__item">
         <figcaption className="before-after__label">補正後</figcaption>
-        <AdjustedPreview image={image} adjustment={after} />
+        <AdjustedPreview image={image} adjustment={after} showGuides={showGuides} />
       </figure>
     </div>
   )
@@ -163,12 +192,14 @@ export interface ZoomModalProps {
   sidePanel?: ReactNode
   /** 横幅を広く取る(補正前後を並べるときなど)。 */
   wide?: boolean
+  /** 拡大縮小ボタンの並びに足す操作(傾き補正工程の補助線の切り替えなど)。 */
+  extraControls?: ReactNode
 }
 
 // ページの拡大表示に使う共通モーダル。Escapeキー・オーバーレイクリック・
 // 閉じるボタンのいずれでも閉じる。中身(ZoomPane)は拡大縮小・ドラッグに対応する。
 // sidePanelを渡すと、画像の右側に並べて表示する。
-export function ZoomModal({ label, onClose, children, sidePanel, wide = false }: ZoomModalProps) {
+export function ZoomModal({ label, onClose, children, sidePanel, wide = false, extraControls }: ZoomModalProps) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
@@ -185,7 +216,7 @@ export function ZoomModal({ label, onClose, children, sidePanel, wide = false }:
       >
         <div className="thumb-modal__body">
           <div className="thumb-modal__image-pane">
-            <ZoomPane>{children}</ZoomPane>
+            <ZoomPane extraControls={extraControls}>{children}</ZoomPane>
           </div>
           {sidePanel && <div className="thumb-modal__side-panel">{sidePanel}</div>}
         </div>

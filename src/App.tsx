@@ -83,6 +83,8 @@ export function App() {
   const book = useBook()
   const selectedPage = book.pages.find((p) => p.id === book.selectedPageId)
   const [step, setStep] = useState(0)
+  // 傾き補正の補助線。プレビューと拡大表示(補正前後)で同じ状態を使う。
+  const [showRotationGuides, setShowRotationGuides] = useState(false)
   const [maxStep, setMaxStep] = useState(0)
   // 実際に開いた工程。スキップで飛び越えた工程は、選べても「済」には見せない。
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]))
@@ -383,6 +385,9 @@ export function App() {
                   selectedImage={book.selectedImage}
                   onSelect={book.selectPage}
                   compareBefore={COMPARE_BEFORE_BY_STEP[step]}
+                  // 補助線は傾き補正工程でだけ拡大表示にも出す
+                  showGuides={adjustSection === 'rotation' ? showRotationGuides : undefined}
+                  onShowGuidesChange={adjustSection === 'rotation' ? setShowRotationGuides : undefined}
                 />
               </div>
               <div className="page-adjust-layout__preview">
@@ -407,6 +412,8 @@ export function App() {
                       skewProgress={book.skewProgress}
                       uncertainRotationCount={uncertainRotationPageIds.length}
                       onSelectNextUncertainPage={selectNextUncertainPage}
+                      showGuides={showRotationGuides}
+                      onShowGuidesChange={setShowRotationGuides}
                     />
                   ) : (
                     // 画素の準備が整うまでの繋ぎ。ここでエディタごと消すと、ページを

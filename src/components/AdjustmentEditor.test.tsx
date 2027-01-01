@@ -288,6 +288,15 @@ describe('AdjustmentEditor', () => {
       expect(screen.getByTestId('rotation-guides')).toBeInTheDocument()
     })
 
+    it('follows the guide state given by the parent and reports toggles', () => {
+      const onShowGuidesChange = vi.fn()
+      renderEditor({ showGuides: true, onShowGuidesChange })
+      expect(screen.getByTestId('rotation-guides')).toBeInTheDocument()
+      expect(screen.getByTestId('rotation-guides-toggle')).toBeChecked()
+      fireEvent.click(screen.getByTestId('rotation-guides-toggle'))
+      expect(onShowGuidesChange).toHaveBeenCalledWith(false)
+    })
+
     it('runs the bulk estimate and shows its progress', () => {
       const onEstimateSkewAllPages = vi.fn()
       renderEditor({ onEstimateSkewAllPages })
