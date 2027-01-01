@@ -178,11 +178,6 @@ export function PageList({
 
   return (
     <div className="panel">
-      <p className="page-list__zoom-hint">
-        {compareBefore
-          ? 'サムネイルをクリックすると、補正前と補正後を並べて拡大表示します'
-          : 'サムネイルをクリックすると拡大表示します'}
-      </p>
       {canArrange && (
         <div className="page-list__sort" data-testid="sort-controls">
           <span className="page-list__sort-label" data-testid="sort-status">

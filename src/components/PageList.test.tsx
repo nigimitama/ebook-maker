@@ -260,8 +260,7 @@ describe('PageList', () => {
           compareBefore={compareBefore}
         />,
       )
-      // サムネイルが拡大表示できること(補正前後の比較)を文面と虫眼鏡で示す。
-      expect(screen.getByText('サムネイルをクリックすると、補正前と補正後を並べて拡大表示します')).toBeInTheDocument()
+      // サムネイルが拡大表示できることを虫眼鏡とツールチップで示す。
       const thumbButton = screen.getByRole('button', { name: 'scan-01.pngを拡大表示' })
       expect(thumbButton).toHaveAttribute('title', 'クリックで拡大')
       expect(within(thumbButton).getByTestId('zoom-thumb-hint')).toBeInTheDocument()
@@ -276,7 +275,6 @@ describe('PageList', () => {
 
     it('shows only the adjusted page in the enlarged view without compareBefore', () => {
       render(<PageList {...baseProps()} selectedPageId="a" selectedImage={image} />)
-      expect(screen.getByText('サムネイルをクリックすると拡大表示します')).toBeInTheDocument()
       fireEvent.click(screen.getByAltText('page 1'))
       expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
       expect(screen.getByTestId('thumb-modal-canvas')).toBeInTheDocument()

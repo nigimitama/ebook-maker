@@ -1613,9 +1613,3 @@ label {
 .zoom-thumb:focus-visible .zoom-thumb__label {
   opacity: 1;
 }
-
-.page-list__zoom-hint {
-  margin: 0 0 8px;
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-}
