@@ -140,12 +140,15 @@ describe('PageList', () => {
 
   it('sorts by file name ascending/descending when the buttons are clicked', () => {
     const props = baseProps()
-    render(<PageList {...props} />)
+    const view = render(<PageList {...props} />)
     fireEvent.click(screen.getByText('ファイル名降順'))
     expect(props.onReorder).toHaveBeenCalledWith(['c', 'b', 'a'])
+    // 並び順の表示は、親が反映した並びから決まる。
+    view.rerender(<PageList {...props} pages={[pages[2], pages[1], pages[0]]} />)
     expect(screen.getByTestId('sort-status')).toHaveTextContent('ファイル名(降順)')
     fireEvent.click(screen.getByText('ファイル名昇順'))
     expect(props.onReorder).toHaveBeenCalledWith(['a', 'b', 'c'])
+    view.rerender(<PageList {...props} />)
     expect(screen.getByTestId('sort-status')).toHaveTextContent('ファイル名(昇順)')
   })
 
@@ -157,6 +160,7 @@ describe('PageList', () => {
     ]
     const props = { ...baseProps(), pages: numberedPages }
     render(<PageList {...props} />)
+    fireEvent.click(screen.getByText('ファイル名昇順'))
     expect(props.onReorder).toHaveBeenCalledWith(['z', 'y', 'x'])
   })
 
@@ -168,6 +172,7 @@ describe('PageList', () => {
     ]
     const props = { ...baseProps(), pages: scanPages }
     render(<PageList {...props} />)
+    fireEvent.click(screen.getByText('ファイル名昇順'))
     expect(props.onReorder).toHaveBeenCalledWith(['p0', 'p1', 'p2'])
   })
 
@@ -185,11 +190,25 @@ describe('PageList', () => {
 
   it('marks the sort status as manual after a drag-and-drop reorder', () => {
     const props = baseProps()
-    render(<PageList {...props} />)
+    const view = render(<PageList {...props} />)
     fireEvent.dragStart(screen.getByTestId('page-item-a'))
     fireEvent.dragOver(screen.getByTestId('page-item-c'))
     fireEvent.drop(screen.getByTestId('page-item-c'))
+    expect(props.onReorder).toHaveBeenCalledWith(['b', 'c', 'a'])
+    view.rerender(<PageList {...props} pages={[pages[1], pages[2], pages[0]]} />)
     expect(screen.getByTestId('sort-status')).toHaveTextContent('手動')
+  })
+
+  // 手で並べ替えたあと、ほかの工程へ行って戻ってきても(=作り直されても)並び順を崩さない。
+  it('keeps a manual order when it is shown again, without sorting by name on its own', () => {
+    const props = baseProps()
+    const manual = [pages[2], pages[0], pages[1]]
+    const first = render(<PageList {...props} pages={manual} />)
+    expect(screen.getByTestId('sort-status')).toHaveTextContent('手動')
+    first.unmount()
+    render(<PageList {...props} pages={manual} />)
+    expect(screen.getByTestId('sort-status')).toHaveTextContent('手動')
+    expect(props.onReorder).not.toHaveBeenCalled()
   })
 
   it('shows the rotation badge, marks uncertain angles and rotates the thumbnail', () => {
@@ -217,7 +236,7 @@ describe('PageList', () => {
 
     it('hides sorting, merging and deleting, and never reorders on its own', () => {
       const props = baseProps()
-      // ファイル名昇順でない並び。並べ替え一覧なら初回に並べ替えが走る。
+      // ファイル名昇順でない並び。
       render(<PageList {...props} pages={[pages[1], pages[0]]} mode="select" />)
       expect(screen.queryByTestId('sort-controls')).not.toBeInTheDocument()
       expect(screen.queryByText('見開き結合')).not.toBeInTheDocument()

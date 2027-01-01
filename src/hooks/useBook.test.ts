@@ -156,6 +156,47 @@ describe('useBook', () => {
     }
   })
 
+  // 既定の並び順はファイル名の昇順(Windowsエクスプローラーと同じ自然順)。
+  it('orders imported pages by file name', async () => {
+    const view = await importPages([
+      imageFile('p10.png', [10, 20, 30, 255]),
+      imageFile('p2.png', [40, 50, 60, 255]),
+      imageFile('p1.png', [70, 80, 90, 255]),
+    ])
+    expect(view.result.current.pages.map((p) => p.fileName)).toEqual(['p1.png', 'p2.png', 'p10.png'])
+  })
+
+  // 手で並べ替えた並びは、あとからページを足しても崩さない。足したページは末尾に昇順で入る。
+  it('keeps a manual order and appends newly imported pages by name', async () => {
+    const view = await importPages([
+      imageFile('a.png', [10, 20, 30, 255]),
+      imageFile('b.png', [40, 50, 60, 255]),
+    ])
+    const [a, b] = view.result.current.pages.map((p) => p.id)
+    await act(async () => {
+      await view.result.current.reorderPages([b, a])
+    })
+    await act(async () => {
+      await view.result.current.importFiles([
+        imageFile('d.png', [1, 2, 3, 255]),
+        imageFile('c.png', [4, 5, 6, 255]),
+      ])
+    })
+    expect(view.result.current.pages.map((p) => p.fileName)).toEqual(['b.png', 'a.png', 'c.png', 'd.png'])
+  })
+
+  // まだ手で並べ替えていなければ、足したページも含めて全体を昇順に並べる。
+  it('sorts the whole book by name when importing into a book still in name order', async () => {
+    const view = await importPages([
+      imageFile('a.png', [10, 20, 30, 255]),
+      imageFile('c.png', [40, 50, 60, 255]),
+    ])
+    await act(async () => {
+      await view.result.current.importFiles([imageFile('b.png', [1, 2, 3, 255])])
+    })
+    expect(view.result.current.pages.map((p) => p.fileName)).toEqual(['a.png', 'b.png', 'c.png'])
+  })
+
   it('skips a file it cannot decode, keeps the rest, and names the failure', async () => {
     const view = await importPages([
       imageFile('good.png', [10, 20, 30, 255]),

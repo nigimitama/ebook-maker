@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ImageStore, OpenBlockedError } from '../lib/imageStore'
+import { isNameAscending, sameOrder, sortIdsByName } from '../lib/pageOrder'
 import { decodeBlobToRawImage } from '../lib/decodeImage'
 import { downscale, hideFromDevtools } from '../lib/downscaleImage'
 import { PREVIEW_MAX_EDGE, THUMBNAIL_MAX_EDGE } from '../lib/previewSizes'
@@ -364,6 +365,9 @@ export function useBook(): UseBookResult {
     async (files: File[]) => {
       const store = await getStore()
       if (!store) return
+      // 読み込み前の並びが手で並べ替えたものかどうか。並べ替え後の並びは崩さない。
+      const keepManualOrder = !isNameAscending(await store.listPages())
+      const newIds: string[] = []
       let firstNewId: string | null = null
       // 読めない・非対応のファイルが1つあっても読み込み全体を止めない:
       // そのファイルは飛ばして続行し、後でまとめて名前を報告する(仕様 §エラーハンドリング)。
@@ -390,6 +394,7 @@ export function useBook(): UseBookResult {
             setThumbnails((current) => ({ ...current, [page.id]: URL.createObjectURL(thumbBlob) }))
           }
           if (!firstNewId) firstNewId = page.id
+          newIds.push(page.id)
           // 新しくページが登録されたので、直前の「すべて登録解除」の取り消しはもう使えない。
           clearAllSnapshotRef.current = null
           setCanUndoClearAll(false)
@@ -400,6 +405,22 @@ export function useBook(): UseBookResult {
         setImportProgress({ done: index + 1, total: files.length })
       }
       setImportProgress(null)
+      if (newIds.length > 0) {
+        // 既定の並び順はファイル名の昇順。まだ手で並べ替えていなければ全体を昇順に並べ、
+        // 手で並べ替えてあればその並びは保ったまま、新しいページを昇順で末尾に足す。
+        const all = await store.listPages()
+        const added = new Set(newIds)
+        const ordered = keepManualOrder
+          ? [
+              ...all.filter((p) => !added.has(p.id)).map((p) => p.id),
+              ...sortIdsByName(
+                all.filter((p) => added.has(p.id)),
+                'asc',
+              ),
+            ]
+          : sortIdsByName(all, 'asc')
+        if (!sameOrder(ordered, all.map((p) => p.id))) await store.reorderPages(ordered)
+      }
       if (failedNames.length > 0) {
         setError(
           quotaExceeded
