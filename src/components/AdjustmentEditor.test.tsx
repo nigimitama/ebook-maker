@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { AdjustmentEditor } from './AdjustmentEditor'
 import type { RawImage } from '../types'
 
@@ -9,6 +9,62 @@ function image(): RawImage {
 }
 
 describe('AdjustmentEditor', () => {
+  // 右側のプレビューもサムネイルと同じくクリックで拡大表示を開ける。
+  it('makes the preview a zoom button with the same hint as thumbnails when onZoom is given', () => {
+    const onZoom = vi.fn()
+    render(
+      <AdjustmentEditor
+        image={image()}
+        adjustment={{ brightness: 0, contrast: 0 }}
+        onAdjustmentChange={vi.fn()}
+        onApplyResizeToAllPages={vi.fn()}
+        onApplyQualityToAllPages={vi.fn()}
+        onApplyToneToAllPages={vi.fn()}
+        onZoom={onZoom}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'プレビューを拡大表示' })
+    expect(button).toHaveAttribute('title', 'クリックで拡大')
+    expect(button).toContainElement(screen.getByTestId('adjustment-canvas'))
+    expect(within(button).getByTestId('zoom-thumb-hint')).toBeInTheDocument()
+    fireEvent.click(button)
+    expect(onZoom).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the guide overlay outside the zoom button so it does not block clicks', () => {
+    render(
+      <AdjustmentEditor
+        image={image()}
+        section="rotation"
+        adjustment={{ brightness: 0, contrast: 0 }}
+        onAdjustmentChange={vi.fn()}
+        onApplyResizeToAllPages={vi.fn()}
+        onApplyQualityToAllPages={vi.fn()}
+        onApplyToneToAllPages={vi.fn()}
+        showGuides
+        onZoom={vi.fn()}
+      />,
+    )
+    const button = screen.getByRole('button', { name: 'プレビューを拡大表示' })
+    expect(screen.getByTestId('rotation-guides')).toBeInTheDocument()
+    expect(button).not.toContainElement(screen.getByTestId('rotation-guides'))
+  })
+
+  it('does not make the preview clickable without onZoom', () => {
+    render(
+      <AdjustmentEditor
+        image={image()}
+        adjustment={{ brightness: 0, contrast: 0 }}
+        onAdjustmentChange={vi.fn()}
+        onApplyResizeToAllPages={vi.fn()}
+        onApplyQualityToAllPages={vi.fn()}
+        onApplyToneToAllPages={vi.fn()}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'プレビューを拡大表示' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('adjustment-canvas')).toBeInTheDocument()
+  })
+
   it('renders sliders reflecting the current adjustment values', () => {
     render(
       <AdjustmentEditor

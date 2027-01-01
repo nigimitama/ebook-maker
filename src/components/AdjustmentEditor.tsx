@@ -3,6 +3,7 @@ import { applyAdjustment } from '../lib/applyAdjustment'
 import { DEFAULT_JPEG_QUALITY, DEFAULT_RESIZE_HEIGHT, DEFAULT_RESIZE_WIDTH } from '../types'
 import type { AdjustmentParams, RawImage, ResizeMode } from '../types'
 import { GuideOverlay } from './GuideOverlay'
+import { ZoomThumbButton } from './ZoomThumbButton'
 
 /**
  * どの調整項目を出すか。工程ごとに分けて見せる。
@@ -31,6 +32,11 @@ interface AdjustmentEditorProps {
    */
   showGuides?: boolean
   onShowGuidesChange?: (show: boolean) => void
+  /**
+   * 渡すと、プレビューをクリック(Enter/Space)して拡大表示を開けるようにする。
+   * サムネイルと同じ目印(虫眼鏡・ホバー時の「拡大」)を出す。
+   */
+  onZoom?: () => void
 }
 
 /** スライダーで動かせる範囲(度)。スキャンの傾きは小さいので狭くして細かく動かせるようにする。 */
@@ -55,6 +61,7 @@ export function AdjustmentEditor({
   onUndoBulkAdjust,
   showGuides: showGuidesProp,
   onShowGuidesChange,
+  onZoom,
 }: AdjustmentEditorProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [localShowGuides, setLocalShowGuides] = useState(false)
@@ -96,14 +103,24 @@ export function AdjustmentEditor({
     onAdjustmentChange({ ...adjustment, resizeMode: mode, resizeWidth, resizeHeight })
   }
 
+  const canvas = (
+    <canvas ref={canvasRef} data-testid="adjustment-canvas" className="adjustment-editor__canvas" />
+  )
+
   return (
     <div className="panel">
       <div className="adjustment-editor__canvas-wrap">
-        <canvas
-          ref={canvasRef}
-          data-testid="adjustment-canvas"
-          className="adjustment-editor__canvas"
-        />
+        {onZoom ? (
+          <ZoomThumbButton
+            className="adjustment-editor__zoom-btn"
+            ariaLabel="プレビューを拡大表示"
+            onClick={onZoom}
+          >
+            {canvas}
+          </ZoomThumbButton>
+        ) : (
+          canvas
+        )}
         {showRotation && showGuides && (
           <GuideOverlay />
         )}

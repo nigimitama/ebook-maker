@@ -216,6 +216,37 @@ describe('App', () => {
     expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
   })
 
+  // 右側のプレビューをクリックしても、その工程のサムネイルと同じ拡大表示が開く。
+  it('opens the same enlarged view from the right-side preview as from the thumbnail on each adjustment step', () => {
+    vi.spyOn(useBookModule, 'useBook').mockReturnValue(
+      mockBook({ pages: [page], thumbnails: { a: 'blob:a' }, selectedPageId: 'a', selectedImage }),
+    )
+    render(<App />)
+    fireEvent.click(screen.getByText('次へ'))
+
+    fireEvent.click(screen.getByText('明るさ・コントラスト補正へ進む'))
+    fireEvent.click(screen.getByRole('button', { name: 'プレビューを拡大表示' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('before-after')).toBeInTheDocument()
+    expect(screen.queryByTestId('zoom-guides-toggle')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText('閉じる'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('傾き補正へ進む'))
+    fireEvent.click(screen.getByRole('button', { name: 'プレビューを拡大表示' }))
+    expect(screen.getByTestId('before-after')).toBeInTheDocument()
+    // 補助線の切り替えはプレビュー側と同じ状態を使う
+    fireEvent.click(screen.getByTestId('zoom-guides-toggle'))
+    expect(screen.getByTestId('thumb-modal-canvas-before-guides')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('閉じる'))
+    expect(screen.getByTestId('rotation-guides')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('リサイズ・圧縮へ進む'))
+    fireEvent.click(screen.getByRole('button', { name: 'プレビューを拡大表示' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByTestId('before-after')).not.toBeInTheDocument()
+  })
+
   it('advances from the OCR確認・修正 step to タイトルの設定, then 目次の作成, then to 詳細＆書き出し', () => {
     vi.spyOn(useBookModule, 'useBook').mockReturnValue(
       mockBook({ pages: [page], thumbnails: { a: 'blob:a' } }),

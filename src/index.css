@@ -1639,3 +1639,41 @@ label {
 .zoom-thumb:focus-visible .zoom-thumb__label {
   opacity: 1;
 }
+
+/* 補正工程の右側のプレビュー。サムネイルと同じ目印を、大きな画像に合う大きさで出す。
+   .zoom-thumb より後に置いて display を上書きする。 */
+.adjustment-editor__zoom-btn {
+  display: flex;
+  max-width: 100%;
+  margin: 0 auto 4px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.adjustment-editor__zoom-btn:hover:not(:disabled),
+.adjustment-editor__zoom-btn:active:not(:disabled) {
+  background: none;
+}
+
+/* 余白は外側のボタンが持つ(暗幕と虫眼鏡を画像の端にそろえるため)。 */
+.adjustment-editor__zoom-btn .adjustment-editor__canvas {
+  display: block;
+  margin: 0;
+}
+
+.adjustment-editor__zoom-btn .zoom-thumb__label {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.adjustment-editor__zoom-btn .zoom-thumb__badge {
+  right: 8px;
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+}
