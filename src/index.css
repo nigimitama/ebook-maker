@@ -540,6 +540,16 @@ label {
   gap: 8px 12px;
 }
 
+.bulk-adjust-bar__undo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  font-size: 13px;
+}
+
 .bulk-adjust-bar__status {
   font-size: 13px;
   color: var(--color-text-muted);
@@ -907,18 +917,6 @@ label {
 /* プレビューの canvas は下に 4px の余白を持つので、その分だけ補助線を縮める。 */
 .adjustment-editor__canvas-wrap .guide-overlay {
   bottom: 4px;
-}
-
-.adjustment-editor__undo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 4px 4px 4px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--color-accent-soft);
-  font-size: 13px;
 }
 
 .adjustment-editor__controls {

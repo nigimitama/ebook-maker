@@ -352,6 +352,13 @@ export function App() {
               skewProgress={book.skewProgress}
               uncertainRotationCount={uncertainRotationPageIds.length}
               onSelectNextUncertainPage={selectNextUncertainPage}
+              // 取り消しは、その一括調整をした工程でだけ出す(何を取り消すのか紛らわしいため)
+              lastBulkAdjust={
+                book.lastBulkAdjust && BULK_ADJUST_SECTION[book.lastBulkAdjust] === adjustSection
+                  ? book.lastBulkAdjust
+                  : null
+              }
+              onUndoBulkAdjust={() => void book.undoBulkAdjust()}
             />
           )}
           {step === STEP_IMPORT && (
@@ -415,12 +422,6 @@ export function App() {
                       onApplyResizeToAllPages={() => book.applyResizeToAllPages(selectedPage.id)}
                       onApplyQualityToAllPages={() => book.applyQualityToAllPages(selectedPage.id)}
                       onApplyToneToAllPages={() => book.applyToneToAllPages(selectedPage.id)}
-                      lastBulkAdjust={
-                        book.lastBulkAdjust && BULK_ADJUST_SECTION[book.lastBulkAdjust] === adjustSection
-                          ? book.lastBulkAdjust
-                          : null
-                      }
-                      onUndoBulkAdjust={() => void book.undoBulkAdjust()}
                       showGuides={showRotationGuides}
                       onShowGuidesChange={setShowRotationGuides}
                     />

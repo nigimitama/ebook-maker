@@ -22,9 +22,6 @@ interface AdjustmentEditorProps {
   onApplyResizeToAllPages: () => void
   onApplyQualityToAllPages: () => void
   onApplyToneToAllPages: () => void
-  /** 取り消せる直前の一括調整の名前(なければ null)。 */
-  lastBulkAdjust?: string | null
-  onUndoBulkAdjust?: () => void
   /**
    * 傾き補正の補助線を出すか。拡大表示の切り替えと状態をそろえるため親が持てる。
    * 未指定なら部品の中で持つ。
@@ -51,8 +48,6 @@ export function AdjustmentEditor({
   onApplyResizeToAllPages,
   onApplyQualityToAllPages,
   onApplyToneToAllPages,
-  lastBulkAdjust = null,
-  onUndoBulkAdjust,
   showGuides: showGuidesProp,
   onShowGuidesChange,
 }: AdjustmentEditorProps) {
@@ -108,19 +103,6 @@ export function AdjustmentEditor({
           <GuideOverlay />
         )}
       </div>
-      {lastBulkAdjust && onUndoBulkAdjust && (
-        <div className="adjustment-editor__undo" role="status">
-          <span>{lastBulkAdjust}しました</span>
-          <button
-            type="button"
-            className="btn-ghost"
-            aria-label={`「${lastBulkAdjust}」を取り消す`}
-            onClick={onUndoBulkAdjust}
-          >
-            元に戻す
-          </button>
-        </div>
-      )}
       <div className="adjustment-editor__controls">
         {showTone && (
           <fieldset className="adjustment-editor__tone">

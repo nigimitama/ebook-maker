@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AdjustmentSection } from './AdjustmentEditor'
 
 interface BulkAdjustBarProps {
@@ -13,11 +14,14 @@ interface BulkAdjustBarProps {
   uncertainRotationCount?: number
   /** 次の「要確認」ページを選ぶ。 */
   onSelectNextUncertainPage?: () => void
+  /** この工程で取り消せる直前の一括調整の名前(なければ null)。 */
+  lastBulkAdjust?: string | null
+  onUndoBulkAdjust?: () => void
 }
 
 /**
- * 全ページをまとめて自動補正する操作。1ページ分の調整(AdjustmentEditor)ではなく
- * 工程全体にかかる操作なので、工程の見出しとページ一覧の間に置く。
+ * 全ページにかかる操作(自動補正と、直前の一括調整の取り消し)。1ページ分の調整
+ * (AdjustmentEditor)ではなく工程全体にかかる操作なので、工程の見出しとページ一覧の間に置く。
  */
 export function BulkAdjustBar({
   section,
@@ -27,19 +31,34 @@ export function BulkAdjustBar({
   skewProgress = null,
   uncertainRotationCount = 0,
   onSelectNextUncertainPage,
+  lastBulkAdjust = null,
+  onUndoBulkAdjust,
 }: BulkAdjustBarProps) {
+  // 一括操作は全ページを上書きするので、その操作の隣で取り消せるようにする。
+  const undo = lastBulkAdjust && onUndoBulkAdjust && (
+    <div className="bulk-adjust-bar__undo" role="status">
+      <span>{lastBulkAdjust}しました</span>
+      <button
+        type="button"
+        className="btn-ghost"
+        aria-label={`「${lastBulkAdjust}」を取り消す`}
+        onClick={onUndoBulkAdjust}
+      >
+        元に戻す
+      </button>
+    </div>
+  )
+
+  let actions: ReactNode = null
   if (section === 'tone') {
-    return (
-      <div className="bulk-adjust-bar" data-testid="bulk-adjust-bar">
-        <button type="button" data-testid="auto-adjust-all" disabled={disabled} onClick={onAutoAdjustAllPages}>
-          全ページを自動補正
-        </button>
-      </div>
+    actions = (
+      <button type="button" data-testid="auto-adjust-all" disabled={disabled} onClick={onAutoAdjustAllPages}>
+        全ページを自動補正
+      </button>
     )
-  }
-  if (section === 'rotation') {
-    return (
-      <div className="bulk-adjust-bar" data-testid="bulk-adjust-bar">
+  } else if (section === 'rotation') {
+    actions = (
+      <>
         <button
           type="button"
           data-testid="estimate-skew-all"
@@ -67,8 +86,16 @@ export function BulkAdjustBar({
             )}
           </>
         )}
-      </div>
+      </>
     )
   }
-  return null
+
+  // リサイズ・圧縮の工程は自動補正を持たないので、取り消せるものがあるときだけ出す。
+  if (!actions && !undo) return null
+  return (
+    <div className="bulk-adjust-bar" data-testid="bulk-adjust-bar">
+      {actions}
+      {undo}
+    </div>
+  )
 }
